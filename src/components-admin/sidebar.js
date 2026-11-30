@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import styles from "../styles/admin/sidebar/sidebar.module.css";
+import useAdminNotifications from "./useNotifications";
 
 export default function AdminSidebar({ active, setActive, role }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  // Red badges for new leads / clients (admin-only APIs)
+  const { counts, markSeen, contextHolder } = useAdminNotifications(isLoggedIn && role === "admin");
 
   useEffect(() => {
     const userData = localStorage.getItem("userData");
@@ -59,24 +62,35 @@ export default function AdminSidebar({ active, setActive, role }) {
     { id: "ctas", label: "Call-To-Actions" },
     { id: "newsletter", label: "Newsletter" },
     { id: "contactus", label: "Contact Us" },
-    { id: "meeting-settings", label: "Meeting Settings" }
+    { id: "meeting-settings", label: "Meeting Settings" },
+    { id: "clients", label: "Clients" },
+    { id: "client-orders", label: "Client Orders" }
   ];
 
   // Leads + meeting settings are admin-only (the APIs reject other roles too)
-  const adminOnly = ["getaquote", "calltoactionquote", "newsletter", "contactus", "meeting-settings"];
+  const adminOnly = ["getaquote", "calltoactionquote", "newsletter", "contactus", "meeting-settings", "clients", "client-orders"];
   const visibleLinks = role === "admin" ? links : links.filter((l) => !adminOnly.includes(l.id));
 
   return (
     <aside className={styles.sidebar}>
+      {contextHolder}
       <h2 className={styles.sidebarTitle}>Admin Panel</h2>
       <ul className={styles.navList}>
         {visibleLinks.map((link) => (
           <li
             key={link.id}
             className={`${styles.navItem} ${active === link.id ? styles.active : ""}`}
-            onClick={() => setActive(link.id)}
+            onClick={() => {
+              setActive(link.id);
+              markSeen(link.id);
+            }}
           >
-            {link.label}
+            <span className={styles.navLabel}>
+              {link.label}
+              {counts[link.id] > 0 && (
+                <span className={styles.badge}>{counts[link.id] > 99 ? "99+" : counts[link.id]}</span>
+              )}
+            </span>
           </li>
         ))}
         <li>

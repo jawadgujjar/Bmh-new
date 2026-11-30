@@ -17,6 +17,8 @@ import NewsletterAdmin from "@/components-admin/newsletter";
 import ContactAdmin from "@/components-admin/contactus";
 import BlogAdmin from "@/components-admin/blogs";
 import MeetingSettings from "@/components-admin/meetingSettings";
+import ClientsAdmin from "@/components-admin/clients";
+import ClientOrdersAdmin from "@/components-admin/clientorders";
 
 export default function AdminLayout() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -54,7 +56,9 @@ export default function AdminLayout() {
       "calltoactionquote",
       "newsletter",
       "contactus",
-      "meeting-settings"
+      "meeting-settings",
+      "clients",
+      "client-orders"
     ];
 
     // Leads + meeting settings sirf admin ke liye (APIs bhi admin-only hain)
@@ -101,6 +105,10 @@ export default function AdminLayout() {
         return <ContactAdmin />;
       case "meeting-settings":
         return <MeetingSettings />;
+      case "clients":
+        return <ClientsAdmin />;
+      case "client-orders":
+        return <ClientOrdersAdmin />;
       default:
         return <Dashboard />;
     }
@@ -116,7 +124,7 @@ export default function AdminLayout() {
       />
 
       {/* Main Content Area */}
-      <main style={{ flex: 1, padding: "20px", background: "#f0f2f5" }}>
+      <main style={{ flex: 1, minWidth: 0, padding: "20px", background: "#f0f2f5" }}>
         {renderComponent()}
       </main>
     </div>

@@ -1,0 +1,151 @@
+"use client";
+
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { Spin } from "antd";
+import { FiLayers, FiClock, FiActivity, FiCheckCircle, FiPlus, FiFolder, FiUser, FiLogOut } from "react-icons/fi";
+import PortalTheme from "@/components/account/theme";
+import Projects from "@/components/account/projects";
+import NewOrder from "@/components/account/neworder";
+import Profile from "@/components/account/profile";
+import { useClientSession, useSessionActions } from "@/components/account/session";
+import styles from "@/styles/account/account.module.css";
+
+const TABS = [
+  { key: "projects", label: "My Projects", short: "Projects", icon: <FiFolder /> },
+  { key: "new", label: "New Project", short: "New", icon: <FiPlus /> },
+  { key: "profile", label: "Profile & Security", short: "Profile", icon: <FiUser /> },
+];
+
+function Dashboard() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { data: client, isLoading } = useClientSession();
+  const { logout } = useSessionActions();
+  const [tab, setTab] = useState("projects");
+
+  const ordersQuery = useQuery({
+    queryKey: ["clientOrders"],
+    enabled: !!client,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
+    staleTime: 30 * 1000,
+    queryFn: async () => {
+      const res = await fetch("/api/client/orders", { cache: "no-store" });
+      if (res.status === 401 || res.status === 403) {
+        router.replace("/account/login");
+        return [];
+      }
+      const json = await res.json();
+      return json.data || [];
+    },
+  });
+
+  // Deep link from the navbar menu: /account?tab=new
+  useEffect(() => {
+    const t = searchParams.get("tab");
+    if (TABS.some((x) => x.key === t)) setTab(t);
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!isLoading && !client) router.replace("/account/login");
+  }, [isLoading, client, router]);
+
+  if (isLoading || !client) {
+    return (
+      <div className={styles.loadingScreen}>
+        <Spin size="large" />
+      </div>
+    );
+  }
+
+  const orders = ordersQuery.data || [];
+  const count = (fn) => orders.filter(fn).length;
+  const stats = [
+    { label: "Total projects", value: orders.length, icon: <FiLayers size={18} />, accent: "#ffa500" },
+    { label: "Pending review", value: count((o) => o.status === "pending"), icon: <FiClock size={18} />, accent: "#f5b74f" },
+    { label: "In progress", value: count((o) => ["in-progress", "in-review"].includes(o.status)), icon: <FiActivity size={18} />, accent: "#4ea8ff" },
+    { label: "Delivered", value: count((o) => o.status === "delivered"), icon: <FiCheckCircle size={18} />, accent: "#3ddc97" },
+  ];
+
+  const handleLogout = async () => {
+    await logout();
+    router.replace("/account/login");
+  };
+
+  return (
+    <div className={styles.dash}>
+      <header className={styles.dashHeader}>
+        <div>
+          <span className={styles.eyebrow}>Client Portal</span>
+          <h1>
+            Welcome back, <span className={styles.gradientText}>{client.name.split(" ")[0]}</span>
+          </h1>
+          <p>Track your projects, start something new and manage your account.</p>
+        </div>
+        <div className={styles.headerActions}>
+          <button className={styles.ghostBtn} onClick={handleLogout}>
+            <FiLogOut /> Log out
+          </button>
+          <button className={styles.primaryBtn} onClick={() => setTab("new")}>
+            <FiPlus /> New project
+          </button>
+        </div>
+      </header>
+
+      <div className={styles.stats}>
+        {stats.map((s) => (
+          <div key={s.label} className={styles.statCard} style={{ "--accent": `${s.accent}40`, "--accent-solid": s.accent }}>
+            <div className={styles.statIcon}>{s.icon}</div>
+            <div className={styles.statValue}>{ordersQuery.isLoading ? "–" : s.value}</div>
+            <div className={styles.statLabel}>{s.label}</div>
+          </div>
+        ))}
+      </div>
+
+      <nav className={styles.tabs}>
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            className={`${styles.tab} ${tab === t.key ? styles.tabActive : ""}`}
+            onClick={() => setTab(t.key)}
+          >
+            {t.icon} <span className={styles.tabLabel}>{t.label}</span>
+            <span className={styles.tabShort}>{t.short}</span>
+          </button>
+        ))}
+      </nav>
+
+      {tab === "projects" &&
+        (ordersQuery.isLoading ? (
+          <div className={styles.loadingScreen}>
+            <Spin />
+          </div>
+        ) : (
+          <Projects orders={orders} onNew={() => setTab("new")} />
+        ))}
+      {tab === "new" && (
+        <NewOrder
+          onCreated={() => {
+            ordersQuery.refetch();
+            setTab("projects");
+          }}
+        />
+      )}
+      {tab === "profile" && <Profile client={client} />}
+    </div>
+  );
+}
+
+export default function AccountPage() {
+  return (
+    <PortalTheme>
+      <section className={styles.page}>
+        <Suspense fallback={null}>
+          <Dashboard />
+        </Suspense>
+      </section>
+    </PortalTheme>
+  );
+}

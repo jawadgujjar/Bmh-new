@@ -8,7 +8,8 @@ export default function robots() {
       disallow: [
         // '/_next/', 
         // '/api/', 
-        '/admin/', 
+        '/admin/',
+        '/account',
         '/dashboard/'
       ],
     },
