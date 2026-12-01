@@ -51,7 +51,7 @@ const nextConfig = {
         destination: "/search-engine-marketing/google-ads-management-services",
         permanent: true,
       },
-      { source: "/process", destination: "/aboutus", permanent: true },
+      { source: "/process", destination: "/", permanent: true },
       { source: "/digital-branding-solutions", destination: "/digital-marketing", permanent: true },
     ];
   },
