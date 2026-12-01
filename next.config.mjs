@@ -36,6 +36,26 @@ const nextConfig = {
     ];
   },
 
+  // 301s for URLs Google found that never existed (old hardcoded links / old site)
+  async redirects() {
+    return [
+      { source: "/services/seo", destination: "/seo-services", permanent: true },
+      { source: "/services/social-media", destination: "/smm-services", permanent: true },
+      { source: "/services/paid-ads", destination: "/search-engine-marketing", permanent: true },
+      { source: "/services/web-development", destination: "/web-development", permanent: true },
+      { source: "/services/app-development", destination: "/app-development", permanent: true },
+      { source: "/services/branding", destination: "/digital-marketing", permanent: true },
+      { source: "/services", destination: "/digital-marketing", permanent: true },
+      {
+        source: "/google-ads-management-services",
+        destination: "/search-engine-marketing/google-ads-management-services",
+        permanent: true,
+      },
+      { source: "/process", destination: "/aboutus", permanent: true },
+      { source: "/digital-branding-solutions", destination: "/digital-marketing", permanent: true },
+    ];
+  },
+
   async rewrites() {
     return [
       {

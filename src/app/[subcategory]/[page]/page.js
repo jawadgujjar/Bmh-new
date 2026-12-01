@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import SubHeroDigitalMarketing from "@/components/digital-marketing/sub-category-digital/subdigitalhero";
 import Heroform from "@/components/landing/heroform";
 import DescriptionAndFormSection from "@/components/descriptionandformsection/descriptionform";
@@ -22,8 +22,12 @@ async function getPageBySlug(slug) {
     const res = await fetch(`${baseUrl}/api/page?slug=${slug}`, {
       cache: "no-store",
     });
+    if (!res.ok) return null;
     const response = await res.json();
-    return response?.success ? response.data : response;
+    // API returns { success: false, message } for unknown slugs: treat as missing
+    if (response?.success === false) return null;
+    const data = response?.success ? response.data : response;
+    return data && data.slug ? data : null;
   } catch (error) {
     console.error("Error fetching page:", error);
     return null;
@@ -66,12 +70,20 @@ export async function generateMetadata({ params }) {
   const pageData = await getPageBySlug(page);
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://brandmarketinghub.com";
 
-  if (!pageData || !pageData.seo) {
+  // Unknown page: real 404 (not a 200 "soft 404" with index/follow)
+  if (!pageData) notFound();
+
+  // Canonical always uses the page's real subcategory, never the requested prefix
+  const canonicalSub =
+    (pageData.subcategory && typeof pageData.subcategory === "object" && pageData.subcategory.slug) ||
+    subcategory;
+
+  if (!pageData.seo) {
     return {
       title: pageData?.title || "Brand Marketing Hub",
       alternates: {
         // Fallback exact path matching rule
-        canonical: `${siteUrl}/${subcategory}/${page}`,
+        canonical: `${siteUrl}/${canonicalSub}/${page}`,
       },
     };
   }
@@ -88,7 +100,7 @@ export async function generateMetadata({ params }) {
     // ✅ Yeh block aap ka complete nested dynamic path code injector canonical engine me run karega
     alternates: {
       // Is se dynamic perfect layout generate hoga: https://brandmarketinghub.com/subcategory/page
-      canonical: `${siteUrl}/${subcategory}/${page}`,
+      canonical: `${siteUrl}/${canonicalSub}/${page}`,
     },
   };
 }
@@ -103,6 +115,16 @@ export default async function UniversalPageRoute({ params }) {
   ]);
 
   if (!pageData) notFound();
+
+  // A page lives under exactly one subcategory. Any other prefix
+  // (e.g. /abc/local-seo-services) 301s to the real URL instead of serving duplicate content.
+  const realSubSlug =
+    pageData.subcategory && typeof pageData.subcategory === "object"
+      ? pageData.subcategory.slug
+      : null;
+  if (realSubSlug && realSubSlug !== subcategory) {
+    permanentRedirect(`/${realSubSlug}/${page}`);
+  }
 
   // Subcategory data structure fix (API can return an array, an object, or {data})
   const rawSub = subcategoryRaw?.data || subcategoryRaw;

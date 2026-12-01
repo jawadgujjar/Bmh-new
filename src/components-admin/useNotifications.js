@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { notification } from "antd";
 
-const POLL_MS = 20_000;
+const POLL_MS = 30_000;
 
 const LABELS = {
   clients: "client update",
@@ -52,11 +52,27 @@ export default function useAdminNotifications(enabled) {
     }
   }, [toast]);
 
+  // Poll only while the admin tab is visible; check right away when it comes back
   useEffect(() => {
     if (!enabled) return;
-    load();
-    const id = setInterval(load, POLL_MS);
-    return () => clearInterval(id);
+    let id = null;
+    const start = () => {
+      if (id) return;
+      load();
+      id = setInterval(load, POLL_MS);
+    };
+    const stop = () => {
+      clearInterval(id);
+      id = null;
+    };
+    const onVisibility = () => (document.hidden ? stop() : start());
+
+    if (!document.hidden) start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [enabled, load]);
 
   // "(3) Admin Panel" in the browser tab while something is unseen

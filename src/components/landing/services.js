@@ -22,7 +22,7 @@ const Services = () => {
             title: "Google Ads Management Services",
             image: "../images/home-page/Google Ads.webp", // Replace with your actual image path
             description: "Maximize your advertising ROI with our expert Google Ads management and optimization services.",
-            link: "/google-ads-management-services"
+            link: "/search-engine-marketing/google-ads-management-services"
         },
         {
             title: "Search Engine Marketing",
