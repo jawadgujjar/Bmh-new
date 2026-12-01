@@ -20,6 +20,7 @@ import {
   IoChevronForward,
 } from "react-icons/io5";
 import styles from "../../styles/navbar.module.css";
+import AccountMenu, { DrawerAccountLinks } from "./accountmenu";
 
 // Optimized data fetching function
 const fetchNavbarData = async () => {
@@ -419,6 +420,8 @@ function NavbarBmh() {
               <CiSearch size={20} />
             </button>
 
+            <AccountMenu />
+
             <a href="tel:+18132140535" className={styles.phoneLink}>
               <CiMobile3 size={20} />
               <div className={styles.phoneInfo}>
@@ -571,6 +574,7 @@ function NavbarBmh() {
             <IoChevronForward size={14} />
           </Link>
           <hr className={styles.drawerDivider} />
+          <DrawerAccountLinks onNavigate={() => setIsOpen(false)} />
           <Link href="/getaquote" onClick={() => setIsOpen(false)}>
             <Button className={styles.drawerCtaBtn}>
               Get a Quote <FaArrowRight size={12} />

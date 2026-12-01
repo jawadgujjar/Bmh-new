@@ -9,7 +9,10 @@ export function getAuthUser(req) {
   try {
     const token = req?.cookies?.get?.("token")?.value;
     if (!token || !process.env.JWT_SECRET) return null;
-    return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
+    const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
+    // Client-portal tokens are never staff tokens (they also use a different key)
+    if (payload?.typ === "client") return null;
+    return payload;
   } catch {
     return null;
   }

@@ -7,32 +7,32 @@ function WhatWeDo() {
         {
             title: "Search Engine Optimization (SEO)",
             icon: "🔍",
-            link: "/services/seo"
+            link: "/seo-services"
         },
         {
             title: "Paid Advertising (Google & Meta Ads)",
             icon: "📈",
-            link: "/services/paid-ads"
+            link: "/search-engine-marketing"
         },
         {
             title: "Social Media Marketing",
             icon: "🔗",
-            link: "/services/social-media"
+            link: "/smm-services"
         },
         {
             title: "Web Development",
             icon: "💻",
-            link: "/services/web-development"
+            link: "/web-development"
         },
         {
             title: "Custom Application Development",
             icon: "📱",
-            link: "/services/app-development"
+            link: "/app-development"
         },
         {
             title: "Branding & Creative Design",
             icon: "🎨",
-            link: "/services/branding"
+            link: "/digital-marketing"
         }
     ];
 
