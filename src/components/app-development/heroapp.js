@@ -36,7 +36,7 @@ function Heroapp1() {
                                 Get Your Free Proposal <ArrowRightOutlined />
                             </Button>
                         </Link>
-                        <Link href="/aboutus" passHref>
+                        <Link href="/" passHref>
                             <Button className={styles.processButton}>
                                 See Our Process
                             </Button>
