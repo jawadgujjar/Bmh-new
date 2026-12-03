@@ -3,6 +3,7 @@ import dbConnect from "@/lib/mongodb";
 import AdminSeen from "@/models/adminSeen";
 import Client from "@/models/client";
 import Order from "@/models/order";
+import Payment from "@/models/payment";
 import GetaQuote from "@/models/getaquote";
 import CallToActionQuote from "@/models/calltoactionquote";
 import Contact from "@/models/contactus";
@@ -22,6 +23,8 @@ const SECTIONS = {
   calltoactionquote: (since) => CallToActionQuote.countDocuments({ createdAt: { $gt: since } }),
   contactus: (since) => Contact.countDocuments({ createdAt: { $gt: since } }),
   newsletter: (since) => Newsletter.countDocuments({ createdAt: { $gt: since } }),
+  // Payments received (waiting for approval) since the section was last opened
+  payments: (since) => Payment.countDocuments({ status: "review", paidAt: { $gt: since } }),
 };
 
 /* ================= UNSEEN COUNTS ================= */

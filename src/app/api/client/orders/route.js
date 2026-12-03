@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import Order from "@/models/order";
+import Payment from "@/models/payment";
 import SubCategory from "@/models/subcategory";
 import { requireClient, isObjectId } from "@/lib/clientAuth";
 import { safeError, cleanString, rateLimit, escapeHtml } from "@/lib/security";
@@ -14,8 +15,17 @@ export async function GET(req) {
     const auth = await requireClient(req);
     if (!auth.ok) return auth.response;
 
-    const orders = await Order.find({ client: auth.client._id }).sort({ createdAt: -1 }).lean();
-    return NextResponse.json({ success: true, data: orders });
+    const [orders, inReview] = await Promise.all([
+      Order.find({ client: auth.client._id }).select("-assignedTo -priority").sort({ createdAt: -1 }).lean(),
+      // Payments made but not yet verified by the team
+      Payment.aggregate([
+        { $match: { client: auth.client._id, status: "review" } },
+        { $group: { _id: "$order", total: { $sum: "$amount" } } },
+      ]),
+    ]);
+    const reviewMap = Object.fromEntries(inReview.map((r) => [String(r._id), r.total]));
+    const data = orders.map((o) => ({ ...o, amountInReview: reviewMap[String(o._id)] || 0 }));
+    return NextResponse.json({ success: true, data });
   } catch (err) {
     return safeError(err, { context: "client.orders.GET" });
   }

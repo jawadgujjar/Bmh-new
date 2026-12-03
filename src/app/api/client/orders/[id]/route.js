@@ -15,7 +15,7 @@ export async function GET(req, context) {
     if (!isObjectId(id)) return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
 
     // Scoped to the logged-in client, so nobody can read another client's order
-    const order = await Order.findOne({ _id: id, client: auth.client._id }).lean();
+    const order = await Order.findOne({ _id: id, client: auth.client._id }).select("-assignedTo -priority").lean();
     if (!order) return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
 
     return NextResponse.json({ success: true, data: order });

@@ -64,11 +64,12 @@ export default function AdminSidebar({ active, setActive, role }) {
     { id: "contactus", label: "Contact Us" },
     { id: "meeting-settings", label: "Meeting Settings" },
     { id: "clients", label: "Clients" },
-    { id: "client-orders", label: "Client Orders" }
+    { id: "client-orders", label: "Client Orders" },
+    { id: "payments", label: "Payments" }
   ];
 
   // Leads + meeting settings are admin-only (the APIs reject other roles too)
-  const adminOnly = ["getaquote", "calltoactionquote", "newsletter", "contactus", "meeting-settings", "clients", "client-orders"];
+  const adminOnly = ["getaquote", "calltoactionquote", "newsletter", "contactus", "meeting-settings", "clients", "client-orders", "payments"];
   const visibleLinks = role === "admin" ? links : links.filter((l) => !adminOnly.includes(l.id));
 
   return (

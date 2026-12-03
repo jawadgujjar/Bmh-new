@@ -3,17 +3,20 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Spin } from "antd";
-import { FiLayers, FiClock, FiActivity, FiCheckCircle, FiPlus, FiFolder, FiUser, FiLogOut } from "react-icons/fi";
+import { App, Spin } from "antd";
+import { FiLayers, FiClock, FiActivity, FiCheckCircle, FiPlus, FiFolder, FiUser, FiLogOut, FiCreditCard } from "react-icons/fi";
 import PortalTheme from "@/components/account/theme";
 import Projects from "@/components/account/projects";
 import NewOrder from "@/components/account/neworder";
 import Profile from "@/components/account/profile";
+import { PaymentsTab, openBalance } from "@/components/account/billing";
+import { money } from "@/components/account/status";
 import { useClientSession, useSessionActions } from "@/components/account/session";
 import styles from "@/styles/account/account.module.css";
 
 const TABS = [
   { key: "projects", label: "My Projects", short: "Projects", icon: <FiFolder /> },
+  { key: "payments", label: "Payments & Invoices", short: "Payments", icon: <FiCreditCard /> },
   { key: "new", label: "New Project", short: "New", icon: <FiPlus /> },
   { key: "profile", label: "Profile & Security", short: "Profile", icon: <FiUser /> },
 ];
@@ -24,6 +27,8 @@ function Dashboard() {
   const { data: client, isLoading } = useClientSession();
   const { logout } = useSessionActions();
   const [tab, setTab] = useState("projects");
+  const [openProject, setOpenProject] = useState(null);
+  const { message } = App.useApp();
 
   const ordersQuery = useQuery({
     queryKey: ["clientOrders"],
@@ -42,11 +47,59 @@ function Dashboard() {
     },
   });
 
-  // Deep link from the navbar menu: /account?tab=new
+  const paymentsQuery = useQuery({
+    queryKey: ["clientPayments"],
+    enabled: !!client,
+    refetchOnWindowFocus: true,
+    staleTime: 30 * 1000,
+    queryFn: async () => {
+      const res = await fetch("/api/client/payments", { cache: "no-store" });
+      if (!res.ok) return [];
+      const json = await res.json();
+      return json.data || [];
+    },
+  });
+
+  // Deep link from the navbar menu / emails: /account?tab=new
   useEffect(() => {
     const t = searchParams.get("tab");
     if (TABS.some((x) => x.key === t)) setTab(t);
   }, [searchParams]);
+
+  // Back from Stripe Checkout: record the payment straight away, then clean the URL
+  useEffect(() => {
+    if (!client) return;
+    const result = searchParams.get("checkout");
+    if (!result) return;
+    const sessionId = searchParams.get("session_id");
+    window.history.replaceState(null, "", "/account?tab=payments");
+
+    if (result === "cancelled") {
+      message.info("Payment cancelled. You haven't been charged.");
+      return;
+    }
+    if (result === "success" && sessionId) {
+      fetch("/api/client/payments/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId }),
+      })
+        .then((r) => r.json())
+        .then((json) => {
+          if (json.success && ["review", "paid"].includes(json.data?.status)) {
+            message.success(`Thank you! Your payment of ${money(json.data.amount)} was received. We'll verify it shortly.`, 6);
+          } else {
+            message.info("Your payment is processing. It will appear here in a moment.", 6);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          ordersQuery.refetch();
+          paymentsQuery.refetch();
+        });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client]);
 
   useEffect(() => {
     if (!isLoading && !client) router.replace("/account/login");
@@ -61,12 +114,20 @@ function Dashboard() {
   }
 
   const orders = ordersQuery.data || [];
-  const count = (fn) => orders.filter(fn).length;
+  // Monthly plans / repeat rounds count once (their latest round)
+  const latestRounds = orders.filter((o) => !o.nextOrder);
+  const count = (fn) => latestRounds.filter(fn).length;
   const stats = [
-    { label: "Total projects", value: orders.length, icon: <FiLayers size={18} />, accent: "#ffa500" },
+    { label: "Total projects", value: latestRounds.length, icon: <FiLayers size={18} />, accent: "#ffa500" },
     { label: "Pending review", value: count((o) => o.status === "pending"), icon: <FiClock size={18} />, accent: "#f5b74f" },
-    { label: "In progress", value: count((o) => ["in-progress", "in-review"].includes(o.status)), icon: <FiActivity size={18} />, accent: "#4ea8ff" },
+    { label: "In progress", value: count((o) => ["in-progress", "in-review", "on-hold"].includes(o.status)), icon: <FiActivity size={18} />, accent: "#4ea8ff" },
     { label: "Delivered", value: count((o) => o.status === "delivered"), icon: <FiCheckCircle size={18} />, accent: "#3ddc97" },
+    {
+      label: "Balance due",
+      value: money(orders.reduce((s, o) => s + (o.status === "cancelled" ? 0 : openBalance(o) || 0), 0)),
+      icon: <FiCreditCard size={18} />,
+      accent: "#ff8c00",
+    },
   ];
 
   const handleLogout = async () => {
@@ -123,8 +184,25 @@ function Dashboard() {
             <Spin />
           </div>
         ) : (
-          <Projects orders={orders} onNew={() => setTab("new")} />
+          <Projects
+            orders={orders}
+            onNew={() => setTab("new")}
+            openId={openProject}
+            onOpenChange={setOpenProject}
+            onChanged={() => ordersQuery.refetch()}
+          />
         ))}
+      {tab === "payments" && (
+        <PaymentsTab
+          payments={paymentsQuery.data || []}
+          loading={paymentsQuery.isLoading || ordersQuery.isLoading}
+          orders={orders}
+          onOpenProject={(id) => {
+            setTab("projects");
+            setOpenProject(id);
+          }}
+        />
+      )}
       {tab === "new" && (
         <NewOrder
           onCreated={() => {
