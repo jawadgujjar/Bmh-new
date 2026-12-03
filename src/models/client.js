@@ -18,6 +18,7 @@ const ClientSchema = new mongoose.Schema(
     // Bumped on block / password change so every existing session is invalidated
     tokenVersion: { type: Number, default: 0 },
     lastLoginAt: { type: Date, default: null },
+    createdByAdmin: { type: Boolean, default: false }, // account opened from the admin portal
 
     // Password reset: client requests → admin approves → e-mail with link
     resetRequest: {

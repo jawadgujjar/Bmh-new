@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import bcrypt from "bcryptjs";
 import dbConnect from "@/lib/mongodb";
 import Client from "@/models/client";
 import { requireAuth } from "@/lib/apiAuth";
 import { isObjectId } from "@/lib/clientAuth";
 import { safeError, cleanString, escapeHtml } from "@/lib/security";
 import { sendMail, brandedEmail, siteUrlFrom, isAllowedOrigin } from "@/lib/mailer";
+import { generatePassword, credentialsEmail } from "@/lib/clientCredentials";
 
 const RESET_LINK_HOURS = 24;
 
@@ -15,6 +17,9 @@ const RESET_LINK_HOURS = 24;
  *   { action: "unblock" }
  *   { action: "approve-reset" }  → e-mails a one-time reset link
  *   { action: "reject-reset" }
+ *   { action: "new-password", sendEmail? }  → generates a password, signs the
+ *                                              client out everywhere, e-mails it
+ *   { action: "update", name, phone, company }
  */
 export async function PATCH(req, context) {
   const auth = requireAuth(req, ["admin"]);
@@ -90,6 +95,33 @@ export async function PATCH(req, context) {
         client.resetRequest = { status: "rejected", requestedAt: client.resetRequest?.requestedAt || null, reviewedAt: new Date() };
         await client.save();
         return NextResponse.json({ success: true, message: "Reset request rejected." });
+      }
+
+      case "new-password": {
+        const password = generatePassword();
+        client.password = await bcrypt.hash(password, 12);
+        client.tokenVersion = (client.tokenVersion || 0) + 1; // sign out old sessions
+        if (client.resetRequest?.status === "pending") {
+          client.resetRequest = { status: "approved", requestedAt: client.resetRequest.requestedAt, reviewedAt: new Date() };
+        }
+        await client.save();
+        const emailSent = body.sendEmail === false ? null : await sendMail(credentialsEmail({ client, password, isNew: false, baseUrl: siteUrlFrom(req) }));
+        return NextResponse.json({
+          success: true,
+          credentials: { email: client.email, password },
+          emailSent,
+          message: emailSent === false ? "New password generated, but the email could not be sent. Share it manually." : "New password generated.",
+        });
+      }
+
+      case "update": {
+        const name = cleanString(body.name, 120);
+        if (!name) return NextResponse.json({ success: false, error: "Name is required." }, { status: 400 });
+        client.name = name;
+        client.phone = cleanString(body.phone, 40);
+        client.company = cleanString(body.company, 160);
+        await client.save();
+        return NextResponse.json({ success: true, message: "Client details saved." });
       }
 
       default:

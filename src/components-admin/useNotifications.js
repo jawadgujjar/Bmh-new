@@ -12,6 +12,7 @@ const LABELS = {
   calltoactionquote: "Call-to-Action quote",
   contactus: "Contact Us message",
   newsletter: "newsletter subscriber",
+  payments: "payment",
 };
 
 /**

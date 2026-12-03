@@ -19,6 +19,7 @@ import BlogAdmin from "@/components-admin/blogs";
 import MeetingSettings from "@/components-admin/meetingSettings";
 import ClientsAdmin from "@/components-admin/clients";
 import ClientOrdersAdmin from "@/components-admin/clientorders";
+import PaymentsAdmin from "@/components-admin/payments";
 
 export default function AdminLayout() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -58,7 +59,8 @@ export default function AdminLayout() {
       "contactus",
       "meeting-settings",
       "clients",
-      "client-orders"
+      "client-orders",
+      "payments"
     ];
 
     // Leads + meeting settings sirf admin ke liye (APIs bhi admin-only hain)
@@ -109,6 +111,8 @@ export default function AdminLayout() {
         return <ClientsAdmin />;
       case "client-orders":
         return <ClientOrdersAdmin />;
+      case "payments":
+        return <PaymentsAdmin />;
       default:
         return <Dashboard />;
     }
