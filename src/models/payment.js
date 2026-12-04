@@ -22,7 +22,9 @@ const PaymentSchema = new mongoose.Schema(
     status: { type: String, enum: PAYMENT_RECORD_STATUSES, default: "pending", index: true },
 
     // Stripe references
-    stripeSessionId: { type: String, default: null, index: { unique: true, sparse: true } },
+    // No default: a sparse unique index skips missing fields but NOT nulls,
+    // so a null default makes the 2nd payment fail with a duplicate key.
+    stripeSessionId: { type: String, index: { unique: true, sparse: true } },
     stripePaymentIntentId: { type: String, default: null },
     stripeRefundId: { type: String, default: null },
     cardBrand: { type: String, default: "" },
@@ -36,7 +38,7 @@ const PaymentSchema = new mongoose.Schema(
     reference: { type: String, default: "", maxlength: 120 }, // manual payments (bank ref…)
 
     // Assigned when the admin approves
-    invoiceNumber: { type: String, default: null, index: { unique: true, sparse: true } },
+    invoiceNumber: { type: String, index: { unique: true, sparse: true } },
     invoicedAt: { type: Date, default: null },
   },
   { timestamps: true }
