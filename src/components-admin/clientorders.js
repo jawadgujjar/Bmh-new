@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { App, Button, Card, Checkbox, Col, DatePicker, Form, Input, Modal, Progress, Row, Segmented, Select, Space, Statistic, Switch, Table, Tag, Typography } from "antd";
-import dayjs from "dayjs";
+import { App, Button, Card, Checkbox, Col, Form, Input, Modal, Progress, Row, Segmented, Select, Space, Statistic, Switch, Table, Tag, Typography } from "antd";
 import { EyeOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import { AdminTheme, GOLD, INK, PRIORITY, STATUS, PayTag, StatusTag, RoundTag, balanceOf, fmtDate, money, periodText } from "./orders/meta";
 import OrderManager from "./orders/OrderManager";
@@ -36,7 +35,7 @@ function NewProjectModal({ open, onClose, onCreated }) {
       const res = await fetch("/api/admin/client-orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...v, periodStart: v.periodStart ? v.periodStart.startOf("day").toISOString() : null }),
+        body: JSON.stringify(v),
       });
       const json = await res.json();
       if (!json.success) throw new Error(json.error || "Could not create the project");
@@ -52,7 +51,7 @@ function NewProjectModal({ open, onClose, onCreated }) {
 
   return (
     <Modal open={open} title="New project for a client" okText="Create project" onOk={submit} okButtonProps={{ loading: saving }} onCancel={onClose} destroyOnHidden>
-      <Form form={form} layout="vertical" initialValues={{ priority: "normal", notify: true, engagement: "one-time", autoRenew: true, periodStart: dayjs() }} preserve={false}>
+      <Form form={form} layout="vertical" initialValues={{ priority: "normal", notify: true, engagement: "one-time", autoRenew: true }} preserve={false}>
         <Form.Item name="clientId" label="Client" rules={[{ required: true, message: "Select a client" }]}>
           <Select
             showSearch
@@ -87,12 +86,12 @@ function NewProjectModal({ open, onClose, onCreated }) {
           {({ getFieldValue }) =>
             getFieldValue("engagement") === "monthly" && (
               <Space size="large" wrap align="end">
-                <Form.Item name="periodStart" label="First month starts on">
-                  <DatePicker format="MMM D, YYYY" />
-                </Form.Item>
                 <Form.Item name="autoRenew" label="Auto-renew" valuePropName="checked">
                   <Switch checkedChildren="On" unCheckedChildren="Off" />
                 </Form.Item>
+                <Text type="secondary" style={{ display: "block", marginBottom: 24, maxWidth: 360 }}>
+                  Month 1 starts on the day the client pays, and each next payment is due on that same date every month.
+                </Text>
               </Space>
             )
           }

@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import { App, Drawer, Input, Modal, Timeline } from "antd";
 import { FiFolder, FiPlus, FiRepeat, FiCalendar, FiChevronRight } from "react-icons/fi";
 import { StatusBadge, STATUS_META, formatDate, money } from "./status";
+import { awaitingFirstPayment, nextDueDate } from "@/lib/billingDates";
 import { PaymentPanel, openBalance } from "./billing";
+import Documents from "./documents";
 import styles from "../../styles/account/account.module.css";
 
 const FILTERS = [
@@ -18,6 +20,13 @@ const FILTERS = [
 const seriesKey = (o) => String(o.seriesId || o._id);
 const roundLabel = (o) => (o.engagement === "monthly" ? `Month ${o.cycle || 1}` : (o.cycle || 1) > 1 ? `Round ${o.cycle}` : null);
 const shortDate = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+/** Start date: the payment day once paid, "After payment" while waiting for it. */
+const startText = (o) => {
+  if (awaitingFirstPayment(o) && !o.startedAt) return typeof o.price === "number" ? "After payment" : "—";
+  if (o.engagement === "monthly" && o.period?.start) return formatDate(o.period.start);
+  return formatDate(o.startedAt || o.createdAt);
+};
+
 const periodText = (o) => (o.period?.start && o.period?.end ? `${shortDate(o.period.start)} – ${formatDate(o.period.end)}` : "");
 
 function Progress({ value }) {
@@ -59,7 +68,7 @@ function paymentText(o) {
   return `${money(due)} due`;
 }
 
-export default function Projects({ orders, onNew, openId: controlledId, onOpenChange, onChanged }) {
+export default function Projects({ orders, onNew, openId: controlledId, onOpenChange, onChanged, files = [], fileLimits, filesLoading, onFilesChanged }) {
   const { message } = App.useApp();
   const [filter, setFilter] = useState("all");
   const [localId, setLocalId] = useState(null);
@@ -171,7 +180,7 @@ export default function Projects({ orders, onNew, openId: controlledId, onOpenCh
               <div className={styles.metaGrid}>
                 <div>
                   <small>{monthly ? "Month started" : "Started"}</small>
-                  <span>{formatDate(monthly && o.period?.start ? o.period.start : o.createdAt)}</span>
+                  <span>{startText(o)}</span>
                 </div>
                 <div>
                   <small>{o.status === "delivered" ? "Delivered" : "Est. delivery"}</small>
@@ -225,15 +234,21 @@ export default function Projects({ orders, onNew, openId: controlledId, onOpenCh
               <div className={styles.metaGrid} style={{ marginTop: 14 }}>
                 <div>
                   <small>Started</small>
-                  <span>{formatDate(open.startedAt || open.createdAt)}</span>
+                  <span>{startText(open)}</span>
                 </div>
                 <div>
                   <small>{open.status === "delivered" ? "Delivered" : "Est. delivery"}</small>
                   <span>{deliveryText(open)}</span>
                 </div>
                 <div>
-                  <small>{open.engagement === "monthly" ? "Billing" : "Your deadline"}</small>
-                  <span>{open.engagement === "monthly" ? "Monthly" : formatDate(open.preferredDeadline)}</span>
+                  <small>{open.engagement === "monthly" ? (nextDueDate(open) && !open.nextOrder ? "Next payment due" : "Billing") : "Your deadline"}</small>
+                  <span>
+                    {open.engagement === "monthly"
+                      ? nextDueDate(open) && !open.nextOrder
+                        ? formatDate(nextDueDate(open))
+                        : "Monthly"
+                      : formatDate(open.preferredDeadline)}
+                  </span>
                 </div>
               </div>
             </div>
@@ -251,6 +266,19 @@ export default function Projects({ orders, onNew, openId: controlledId, onOpenCh
             )}
 
             <PaymentPanel order={open} />
+
+            <div className={styles.detailBlock}>
+              <h4>Files & documents</h4>
+              <Documents
+                key={seriesKey(open)}
+                project={open}
+                orders={orders}
+                files={files}
+                limits={fileLimits}
+                loading={filesLoading}
+                onChanged={onFilesChanged}
+              />
+            </div>
 
             {rounds.length > 1 && (
               <div className={styles.detailBlock}>

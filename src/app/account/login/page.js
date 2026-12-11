@@ -19,9 +19,16 @@ export default function ClientLoginPage() {
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
 
+  const [expired, setExpired] = useState(false);
+
   useEffect(() => {
     if (client) router.replace("/account");
   }, [client, router]);
+
+  // Sent here after the session ended (idle / 12-hour limit)
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("expired")) setExpired(true);
+  }, []);
 
   const onFinish = async (values) => {
     setError("");
@@ -50,6 +57,7 @@ export default function ClientLoginPage() {
 
   return (
     <AuthShell title="Welcome back" subtitle="Log in to manage your services and track your projects.">
+      {expired && !error && <Notice type="info">For your security you were logged out after a period of inactivity. Please log in again.</Notice>}
       <Notice>{error}</Notice>
       <Form layout="vertical" onFinish={onFinish} requiredMark={false} autoComplete="on">
         <Form.Item

@@ -7,6 +7,8 @@ import { getStripe, fromCents } from "@/lib/stripe";
 import { sendMail, brandedEmail, SITE_URL } from "@/lib/mailer";
 import { escapeHtml } from "@/lib/security";
 import { usd, round2 } from "@/lib/money";
+import { monthPeriod, periodLabel } from "@/lib/orderCycles";
+import { nextDueDate } from "@/lib/billingDates";
 
 /* ============================================================
    Payment flow shared by the client API, the Stripe webhook and
@@ -186,8 +188,72 @@ export async function recordManualPayment({ order, amount, method, reference, no
   return finishPaid(payment);
 }
 
+const dayText = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+/**
+ * The first approved payment starts the project on the day the client paid:
+ *   - startedAt = payment day, Pending → In progress
+ *   - monthly Month 1 runs from the payment day, so every next payment is
+ *     due on that same date of the month (later months keep that anchor)
+ * Runs once per order (atomic on activatedAt). Orders already paid before
+ * this existed are left alone.
+ */
+async function startOnFirstPayment(order, payment) {
+  if (!order || order.activatedAt) return order;
+  const paidCount = await Payment.countDocuments({ order: order._id, status: "paid" });
+  if (paidCount !== 1) return order;
+
+  const day = new Date(payment.paidAt || Date.now());
+  const set = { activatedAt: day, startedAt: day };
+  if (order.status === "pending") set.status = "in-progress";
+
+  const monthly = order.engagement === "monthly";
+  const firstMonth = monthly && !order.previousOrder;
+  let period = order.period;
+  if (firstMonth) {
+    period = monthPeriod(day);
+    set.period = period;
+    set.billingDay = day.getDate();
+    // Move the delivery date with the month, unless the team set its own
+    const oldEnd = order.period?.end ? new Date(order.period.end).getTime() : null;
+    const est = order.estimatedDelivery ? new Date(order.estimatedDelivery).getTime() : null;
+    if (!est || est === oldEnd) set.estimatedDelivery = period.end;
+  }
+
+  const lines = [];
+  if (firstMonth) {
+    lines.push(`Your monthly plan started on ${dayText(day)}. Month 1: ${periodLabel(period)}.`);
+    lines.push(`The next payment is due on ${dayText(nextDueDate({ engagement: "monthly", period }))}, and on the same date every month after that.`);
+  } else if (monthly) {
+    lines.push(`Work on this month started on ${dayText(day)}, after your payment.`);
+  } else {
+    lines.push(`Work on your project started on ${dayText(day)}, the day of your payment.`);
+  }
+
+  const updated = await Order.findOneAndUpdate(
+    { _id: order._id, activatedAt: null },
+    {
+      $set: set,
+      $push: {
+        updates: {
+          message: lines.join(" "),
+          status: set.status || order.status,
+          progress: order.progress,
+          by: "team",
+          kind: "status",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      },
+    },
+    { new: true }
+  );
+  return updated || order;
+}
+
 async function finishPaid(payment) {
-  const order = await recalcOrderPayments(payment.order);
+  let order = await recalcOrderPayments(payment.order);
+  order = await startOnFirstPayment(order, payment);
   await addTimeline(
     payment.order,
     `Payment of ${usd(payment.amount)} confirmed. Invoice ${payment.invoiceNumber} is ready to download.`
@@ -203,6 +269,7 @@ async function finishPaid(payment) {
         bodyHtml: `<p>Hi ${escapeHtml(client.name)},</p>
                    <p>Your payment of <strong>${usd(payment.amount)}</strong> for <strong>${escapeHtml(order?.title || "your project")}</strong> has been verified.</p>
                    <p>Invoice <strong style="color:#ffa500;">${payment.invoiceNumber}</strong> is now available in your dashboard.</p>
+                   ${order?.activatedAt && Math.abs(new Date(order.activatedAt) - new Date(payment.paidAt || 0)) < 1000 ? `<p>Work on your project starts from <strong>${dayText(order.activatedAt)}</strong>.${nextDueDate(order) ? ` Your next monthly payment is due on <strong>${dayText(nextDueDate(order))}</strong>.` : ""}</p>` : ""}
                    ${order && typeof order.price === "number" ? `<p style="color:#999;font-size:13px;">Project total ${usd(order.price)} · Paid ${usd(order.amountPaid)} · Balance ${usd(Math.max(0, round2(order.price - order.amountPaid)))}</p>` : ""}`,
         cta: { label: "Download Invoice", url: `${SITE_URL}/account?tab=payments` },
       }),

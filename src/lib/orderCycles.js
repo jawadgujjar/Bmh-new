@@ -20,12 +20,26 @@ const fmt = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day
 
 export const periodLabel = (p) => (p?.start && p?.end ? `${fmt(p.start)} – ${fmt(p.end)}` : "");
 
-/** One calendar month starting at `start` (Dec 5 → Jan 4). */
-export function monthPeriod(start) {
+/** Same day next month, clamped to that month's last day (Jan 31 → Feb 28). */
+function nextBillingDate(from, day) {
+  const d = new Date(from);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(1);
+  d.setMonth(d.getMonth() + 1);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, last));
+  return d;
+}
+
+/**
+ * One billing month starting at `start`, ending the day before the next
+ * billing date (Dec 9 → Jan 8). `billingDay` keeps the anchor in short
+ * months: billing on the 31st gives Jan 31 – Feb 27, Feb 28 – Mar 30, …
+ */
+export function monthPeriod(start, billingDay) {
   const s = new Date(start);
   s.setHours(0, 0, 0, 0);
-  const e = new Date(s);
-  e.setMonth(e.getMonth() + 1);
+  const e = nextBillingDate(s, billingDay || s.getDate());
   e.setDate(e.getDate() - 1);
   e.setHours(23, 59, 59, 999);
   return { start: s, end: e };
@@ -33,13 +47,14 @@ export function monthPeriod(start) {
 
 /** Period for the month after `order` (starts the day after its period ends). */
 function nextPeriod(order) {
+  const day = order.billingDay || (order.period?.start ? new Date(order.period.start).getDate() : null);
   if (order.period?.end) {
     const start = new Date(order.period.end);
     start.setDate(start.getDate() + 1);
     // If the old period ended long ago, start from today instead of the past
-    return monthPeriod(start < new Date(Date.now() - 7 * 86_400_000) ? new Date() : start);
+    return monthPeriod(start < new Date(Date.now() - 7 * 86_400_000) ? new Date() : start, day);
   }
-  return monthPeriod(new Date());
+  return monthPeriod(new Date(), day);
 }
 
 const baseNumber = (n) => String(n).replace(/-\d{2,}$/, "");
@@ -78,14 +93,17 @@ export async function openNextRound(order, { by = "team", note = "", notify = tr
 
     const period = monthly ? nextPeriod(order) : { start: null, end: null };
     const fromClient = by === "client";
-    // Monthly work just carries on; a repeat or a client request is reviewed first
-    const status = monthly && !fromClient ? "in-progress" : "pending";
     // Price carries over except when the client asks (the team confirms a new quote)
     const keepPrice = !fromClient && typeof order.price === "number";
+    // Work starts once the round is paid. A monthly round without a fee (nothing
+    // to pay) just carries on; a repeat or a client request is reviewed first.
+    const status = monthly && !fromClient && !keepPrice ? "in-progress" : "pending";
 
     const label = monthly ? `Month ${cycle}` : `Round ${cycle}`;
     const opening = monthly
-      ? `${label} started (${periodLabel(period)}).`
+      ? keepPrice
+        ? `${label}: ${periodLabel(period)}. Payment of ${usd(order.price)} is due on ${fmt(period.start)}. Work starts once it is paid.`
+        : `${label} started (${periodLabel(period)}).`
       : fromClient
         ? `You asked us to do this project again. Our team will review it and confirm the details.`
         : `${label} opened. This continues ${order.orderNumber}.`;
@@ -125,6 +143,7 @@ export async function openNextRound(order, { by = "team", note = "", notify = tr
       cycle,
       previousOrder: order._id,
       period,
+      billingDay: monthly ? order.billingDay || (order.period?.start ? new Date(order.period.start).getDate() : null) : null,
       autoRenew: order.autoRenew !== false,
       updates,
     });
@@ -180,16 +199,16 @@ async function announce(next, { fromClient, label, note, baseUrl }) {
 
   await sendMail({
     to: client.email,
-    subject: monthly ? `${label} of ${next.title} has started` : `${next.title}: ${label.toLowerCase()} is open`,
+    subject: monthly ? `${label} of ${next.title}${next.period?.start ? `: payment due ${fmt(next.period.start)}` : " is open"}` : `${next.title}: ${label.toLowerCase()} is open`,
     html: brandedEmail({
       heading: monthly ? `${label} is underway` : `We're working on ${next.title} again`,
       bodyHtml: `<p>Hi ${escapeHtml(client.name)},</p>
                  <p>${
                    monthly
-                     ? `A new month of <strong>${escapeHtml(next.title)}</strong> has started: <strong>${periodLabel(next.period)}</strong>.`
+                     ? `A new month of <strong>${escapeHtml(next.title)}</strong> is open: <strong>${periodLabel(next.period)}</strong>.`
                      : `We've opened a new round of <strong>${escapeHtml(next.title)}</strong>.`
                  } Order number <strong style="color:#ffa500;">${next.orderNumber}</strong>.</p>
-                 ${typeof next.price === "number" ? `<p><strong>${monthly ? "Monthly fee" : "Price"}:</strong> ${usd(next.price)}. You can pay securely from your dashboard.</p>` : ""}
+                 ${typeof next.price === "number" ? `<p><strong>${monthly ? "Monthly fee" : "Price"}:</strong> ${usd(next.price)}${monthly && next.period?.start ? `, due on <strong>${fmt(next.period.start)}</strong>` : ""}. You can pay securely from your dashboard, and work starts once the payment is made.</p>` : ""}
                  ${note ? `<p style="background:#1f1f1f;padding:12px;border-radius:8px;white-space:pre-wrap;">${escapeHtml(note)}</p>` : ""}
                  <p>Previous rounds, their deliveries and invoices stay available in your dashboard.</p>`,
       cta: { label: "View My Dashboard", url: `${baseUrl}/account` },

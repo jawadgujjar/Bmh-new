@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import dbConnect from "@/lib/mongodb";
 import Client from "@/models/client";
+import { IDLE_MINUTES, MAX_SESSION_MS, sessionTooOld } from "@/lib/clientSessionPolicy";
 
 /* ============================================================
    Client-portal sessions
@@ -10,7 +11,6 @@ import Client from "@/models/client";
    `token`, so a customer JWT can never pass the admin checks.
    ============================================================ */
 export const CLIENT_COOKIE = "client_token";
-const SESSION_DAYS = 7;
 
 /** Signing key for client JWTs (also used by middleware via jose). */
 export function clientJwtKey() {
@@ -18,17 +18,27 @@ export function clientJwtKey() {
   return `${process.env.JWT_SECRET}.client-portal`;
 }
 
-export function setClientSession(response, client) {
+/**
+ * Signs the client in (or renews the session). The token lives for the idle
+ * window only and is renewed while the client is active; `auth` is the login
+ * time, kept on renewal so the 12-hour limit can't be extended.
+ * The cookie has no maxAge, so the browser deletes it when it is closed.
+ */
+export function setClientSession(response, client, { loginAt } = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const auth = loginAt || now;
+  // Never let a renewed token outlive the absolute limit
+  const secondsLeft = Math.floor((auth * 1000 + MAX_SESSION_MS - Date.now()) / 1000);
+  const ttl = Math.max(60, Math.min(IDLE_MINUTES * 60, secondsLeft));
   const token = jwt.sign(
-    { sub: String(client._id), tv: client.tokenVersion || 0, typ: "client" },
+    { sub: String(client._id), tv: client.tokenVersion || 0, typ: "client", auth },
     clientJwtKey(),
-    { algorithm: "HS256", expiresIn: `${SESSION_DAYS}d` }
+    { algorithm: "HS256", expiresIn: ttl }
   );
   response.cookies.set(CLIENT_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    maxAge: 60 * 60 * 24 * SESSION_DAYS,
     path: "/",
   });
   return response;
@@ -98,6 +108,8 @@ export async function requireClient(req) {
     return unauthorized();
   }
   if (payload?.typ !== "client" || !payload.sub) return unauthorized();
+  // Past the 12-hour limit, or a long-lived token from before these rules
+  if (sessionTooOld(payload)) return unauthorized();
 
   await dbConnect();
   const client = await Client.findById(payload.sub);
@@ -112,7 +124,7 @@ export async function requireClient(req) {
     };
   }
 
-  return { ok: true, client };
+  return { ok: true, client, session: payload };
 }
 
 /** Shape sent to the browser — never includes password / reset fields. */
