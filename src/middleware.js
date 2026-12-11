@@ -1,6 +1,7 @@
 // middleware.js
 import { NextResponse } from "next/server";
 import { jwtVerify } from "jose";
+import { sessionTooOld } from "@/lib/clientSessionPolicy";
 
 // Protected page routes and the roles allowed on each
 const protectedRoutes = {
@@ -19,7 +20,13 @@ async function clientPortalGuard(req) {
     const secret = new TextEncoder().encode(`${process.env.JWT_SECRET}.client-portal`);
     const { payload } = await jwtVerify(token, secret);
     if (payload.typ !== "client") return NextResponse.redirect(loginUrl);
+    if (sessionTooOld(payload)) {
+      loginUrl.searchParams.set("expired", "1");
+      return NextResponse.redirect(loginUrl);
+    }
   } catch {
+    // Expired (idle) or invalid token
+    loginUrl.searchParams.set("expired", "1");
     return NextResponse.redirect(loginUrl);
   }
   return NextResponse.next();

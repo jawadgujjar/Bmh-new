@@ -4,18 +4,21 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { App, Spin } from "antd";
-import { FiLayers, FiClock, FiActivity, FiCheckCircle, FiPlus, FiFolder, FiUser, FiLogOut, FiCreditCard } from "react-icons/fi";
+import { FiLayers, FiClock, FiActivity, FiCheckCircle, FiPlus, FiFolder, FiUser, FiLogOut, FiCreditCard, FiPaperclip } from "react-icons/fi";
 import PortalTheme from "@/components/account/theme";
 import Projects from "@/components/account/projects";
 import NewOrder from "@/components/account/neworder";
 import Profile from "@/components/account/profile";
+import Documents from "@/components/account/documents";
 import { PaymentsTab, openBalance } from "@/components/account/billing";
 import { money } from "@/components/account/status";
 import { useClientSession, useSessionActions } from "@/components/account/session";
+import useIdleLogout from "@/components/account/useIdleLogout";
 import styles from "@/styles/account/account.module.css";
 
 const TABS = [
   { key: "projects", label: "My Projects", short: "Projects", icon: <FiFolder /> },
+  { key: "files", label: "Files & Documents", short: "Files", icon: <FiPaperclip /> },
   { key: "payments", label: "Payments & Invoices", short: "Payments", icon: <FiCreditCard /> },
   { key: "new", label: "New Project", short: "New", icon: <FiPlus /> },
   { key: "profile", label: "Profile & Security", short: "Profile", icon: <FiUser /> },
@@ -59,6 +62,23 @@ function Dashboard() {
       return json.data || [];
     },
   });
+
+  const filesQuery = useQuery({
+    queryKey: ["clientFiles"],
+    enabled: !!client,
+    refetchOnWindowFocus: true,
+    staleTime: 30 * 1000,
+    queryFn: async () => {
+      const res = await fetch("/api/client/files", { cache: "no-store" });
+      if (!res.ok) return { data: [], limits: null };
+      return res.json();
+    },
+  });
+  const files = filesQuery.data?.data || [];
+  const fileLimits = filesQuery.data?.limits;
+  const refreshFiles = async () => {
+    await Promise.all([filesQuery.refetch(), ordersQuery.refetch()]);
+  };
 
   // Deep link from the navbar menu / emails: /account?tab=new
   useEffect(() => {
@@ -104,6 +124,12 @@ function Dashboard() {
   useEffect(() => {
     if (!isLoading && !client) router.replace("/account/login");
   }, [isLoading, client, router]);
+
+  // 30 minutes without activity: log out (closing the browser already does)
+  useIdleLogout(!!client, async () => {
+    await logout();
+    router.replace("/account/login?expired=1");
+  });
 
   if (isLoading || !client) {
     return (
@@ -190,8 +216,21 @@ function Dashboard() {
             openId={openProject}
             onOpenChange={setOpenProject}
             onChanged={() => ordersQuery.refetch()}
+            files={files}
+            fileLimits={fileLimits}
+            filesLoading={filesQuery.isLoading}
+            onFilesChanged={refreshFiles}
           />
         ))}
+      {tab === "files" && (
+        <Documents
+          orders={orders}
+          files={files}
+          limits={fileLimits}
+          loading={filesQuery.isLoading || ordersQuery.isLoading}
+          onChanged={refreshFiles}
+        />
+      )}
       {tab === "payments" && (
         <PaymentsTab
           payments={paymentsQuery.data || []}

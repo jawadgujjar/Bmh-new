@@ -8,7 +8,6 @@ import { requireAuth } from "@/lib/apiAuth";
 import { isObjectId } from "@/lib/clientAuth";
 import { safeError, cleanString, escapeHtml } from "@/lib/security";
 import { sendMail, brandedEmail, SITE_URL } from "@/lib/mailer";
-import { monthPeriod, periodLabel } from "@/lib/orderCycles";
 
 export const dynamic = "force-dynamic";
 
@@ -52,11 +51,9 @@ export async function POST(req) {
     if (!service) return NextResponse.json({ success: false, error: "Service not found." }, { status: 404 });
 
     const monthly = body.engagement === "monthly";
-    let period = { start: null, end: null };
-    if (monthly) {
-      const start = body.periodStart ? new Date(body.periodStart) : new Date();
-      period = monthPeriod(Number.isNaN(start.getTime()) ? new Date() : start);
-    }
+    // Month 1 (and the monthly billing date) starts on the day of the first
+    // payment, see startOnFirstPayment in lib/payments.
+    const period = { start: null, end: null };
 
     const order = await Order.create({
       orderNumber: `BMH-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
@@ -68,10 +65,12 @@ export async function POST(req) {
       engagement: monthly ? "monthly" : "one-time",
       period,
       autoRenew: body.autoRenew !== false,
-      estimatedDelivery: monthly ? period.end : null,
+      estimatedDelivery: null,
       updates: [
         {
-          message: monthly ? `Monthly plan set up. Month 1: ${periodLabel(period)}.` : "Project created by our team.",
+          message: monthly
+            ? "Monthly plan set up. Month 1 starts on the day of your first payment, and each next payment is due on that same date every month."
+            : "Project created by our team. Work starts on the day of your payment.",
           status: "pending",
           progress: 0,
           by: "team",
@@ -87,8 +86,8 @@ export async function POST(req) {
         html: brandedEmail({
           heading: "Your new project is set up",
           bodyHtml: `<p>Hi ${escapeHtml(client.name)},</p>
-                     <p>We've opened <strong>${escapeHtml(title)}</strong> (${escapeHtml(service.name)}) for you${monthly ? ` as a <strong>monthly plan</strong>, starting with ${periodLabel(period)}` : ""}. Order number <strong style="color:#ffa500;">${order.orderNumber}</strong>.</p>
-                     <p>You can follow its progress, pricing and payments from your dashboard.</p>`,
+                     <p>We've opened <strong>${escapeHtml(title)}</strong> (${escapeHtml(service.name)}) for you${monthly ? ` as a <strong>monthly plan</strong>` : ""}. Order number <strong style="color:#ffa500;">${order.orderNumber}</strong>.</p>
+                     <p>Work starts on the day you make your payment${monthly ? ", and each next monthly payment is due on that same date" : ""}. You can follow its progress, pricing and payments from your dashboard.</p>`,
           cta: { label: "View My Dashboard", url: `${SITE_URL}/account` },
         }),
       });

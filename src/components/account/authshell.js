@@ -55,7 +55,7 @@ export default function AuthShell({ title, subtitle, children }) {
 export function Notice({ type = "error", children }) {
   if (!children) return null;
   return (
-    <div className={`${styles.notice} ${type === "success" ? styles.noticeSuccess : styles.noticeError}`} role="alert">
+    <div className={`${styles.notice} ${type === "success" ? styles.noticeSuccess : type === "info" ? styles.noticeInfo : styles.noticeError}`} role="alert">
       {children}
     </div>
   );

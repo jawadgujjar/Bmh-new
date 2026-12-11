@@ -9,7 +9,7 @@ import {
 import {
   CalendarOutlined, CheckCircleFilled, ClockCircleOutlined, DollarOutlined, FieldTimeOutlined, HistoryOutlined, LockOutlined,
   MailOutlined, PhoneOutlined, PlusOutlined, ProjectOutlined, ReloadOutlined, SaveOutlined, UserOutlined, SyncOutlined,
-  ArrowRightOutlined, RedoOutlined,
+  ArrowRightOutlined, RedoOutlined, PaperClipOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import {
@@ -17,11 +17,15 @@ import {
   periodText, roundLabel,
 } from "./meta";
 import { PaymentActions, RecordPaymentModal } from "./paymentActions";
+import FilesTab, { useProjectFiles } from "./filesTab";
+import { awaitingFirstPayment, nextDueDate } from "@/lib/billingDates";
 
 const { Text, Paragraph } = Typography;
 
-const KIND_COLOR = { status: GOLD, pricing: "#7a4fd6", payment: "#1f9d55", progress: "#1677ff", created: INK, note: "#8c8c8c" };
-const KIND_LABEL = { status: "Status", pricing: "Pricing", payment: "Payment", progress: "Progress", created: "Created", note: "Update" };
+const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+
+const KIND_COLOR = { status: GOLD, pricing: "#7a4fd6", payment: "#1f9d55", progress: "#1677ff", created: INK, note: "#8c8c8c", file: "#13a8a8" };
+const KIND_LABEL = { status: "Status", pricing: "Pricing", payment: "Payment", progress: "Progress", created: "Created", note: "Update", file: "File" };
 
 /** When did the project first reach each step of the normal flow? */
 function stepDates(order) {
@@ -206,7 +210,9 @@ function RoundsCard({ order, onSaved, onOpenOrder }) {
           />
           <Text type="secondary">
             {monthly
-              ? "Each month is its own round with its own progress, delivery, price and invoice."
+              ? order.period?.start
+                ? `Each month is its own round with its own progress, delivery, price and invoice. Billing date: the ${ordinal(order.billingDay || new Date(order.period.start).getDate())} of every month.`
+                : "Month 1 starts on the day the client pays. The next payment is then due on that same date every month."
               : "Delivered once. If the client wants it again, start a new round and the history stays linked."}
           </Text>
         </Space>
@@ -373,7 +379,12 @@ function StatusTab({ order, onSaved, onOpenOrder }) {
       <Row gutter={[12, 12]}>
         {[
           { icon: <CalendarOutlined />, label: "Submitted", value: fmtDate(order.createdAt) },
-          { icon: <FieldTimeOutlined />, label: "Work started", value: fmtDate(order.startedAt || dates["in-progress"]) },
+          {
+            icon: <FieldTimeOutlined />,
+            label: "Work started",
+            value: order.startedAt || dates["in-progress"] ? fmtDate(order.startedAt || dates["in-progress"]) : awaitingFirstPayment(order) ? "On first payment" : "—",
+            extra: nextDueDate(order) && !order.nextOrder ? <Tag color="gold">Next payment due {fmtDate(nextDueDate(order))}</Tag> : null,
+          },
           {
             icon: <ClockCircleOutlined />,
             label: "Est. delivery",
@@ -836,6 +847,7 @@ export default function OrderManager({ orderId, onClose, onChanged }) {
     [order, data]
   );
   const awaiting = (data?.payments || []).filter((p) => p.status === "review").length;
+  const projectFiles = useProjectFiles(currentId);
 
   return (
     <Drawer
@@ -900,6 +912,24 @@ export default function OrderManager({ orderId, onClose, onChanged }) {
                     </span>
                   ),
                   children: <PriceTab order={order} payments={data.payments || []} onSaved={refresh} />,
+                },
+                {
+                  key: "files",
+                  label: (
+                    <span>
+                      <PaperClipOutlined /> Files {projectFiles.files.length > 0 && <Tag style={{ marginInlineStart: 4 }}>{projectFiles.files.length}</Tag>}
+                    </span>
+                  ),
+                  children: (
+                    <FilesTab
+                      order={order}
+                      files={projectFiles.files}
+                      limits={projectFiles.limits}
+                      loading={projectFiles.loading}
+                      reload={projectFiles.reload}
+                      onChanged={load}
+                    />
+                  ),
                 },
                 { key: "history", label: <span><HistoryOutlined /> History</span>, children: (
                     <HistoryTab order={order} seriesOrders={data.seriesOrders || []} otherOrders={data.otherOrders || []} onOpenOrder={openOrder} />

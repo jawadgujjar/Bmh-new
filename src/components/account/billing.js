@@ -4,6 +4,7 @@ import { useState } from "react";
 import { App, InputNumber, Modal, Spin } from "antd";
 import { FiCreditCard, FiDownload, FiLock, FiFileText } from "react-icons/fi";
 import { PaymentBadge, formatDate, money } from "./status";
+import { awaitingFirstPayment, nextDueDate } from "@/lib/billingDates";
 import styles from "../../styles/account/account.module.css";
 
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -81,8 +82,13 @@ export function PaymentPanel({ order }) {
           )}
           {monthly && (
             <div className={styles.priceSub}>
-              Billed automatically every month{period ? ` · this month: ${period}` : ""}
+              {period
+                ? `This month: ${period}${nextDueDate(order) && !order.nextOrder ? ` · next payment due ${formatDate(nextDueDate(order))}` : ""}`
+                : "Your plan starts on the day you pay. Each next payment is due on that same date every month."}
             </div>
+          )}
+          {!monthly && awaitingFirstPayment(order) && (
+            <div className={styles.priceSub}>Work starts on the day you make your payment.</div>
           )}
         </div>
         <div style={{ textAlign: "right" }}>

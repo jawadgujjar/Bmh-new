@@ -155,7 +155,9 @@ export async function PATCH(req, context) {
       if (body.periodStart !== undefined) {
         const start = parseDate(body.periodStart);
         if (start === undefined) return bad("Invalid period start");
-        let end = start ? monthPeriod(start).end : null;
+        // A new start date on the first month also moves the billing date
+        if (start && !order.previousOrder) order.billingDay = start.getDate();
+        let end = start ? monthPeriod(start, order.billingDay).end : null;
         if (body.periodEnd) {
           const e = parseDate(body.periodEnd);
           if (!e || (start && e < start)) return bad("The period must end after it starts");
@@ -164,9 +166,15 @@ export async function PATCH(req, context) {
         }
         order.period = { start, end };
       }
-      if (!order.period?.start) order.period = monthPeriod(order.startedAt || new Date());
+      // Not paid yet: Month 1 starts on the payment day (lib/payments).
+      // Already paid (switched to monthly later): it runs from that payment.
+      const paidFrom = order.activatedAt || (order.amountPaid > 0 ? order.startedAt || order.createdAt : null);
+      if (!order.period?.start && paidFrom) {
+        order.period = monthPeriod(paidFrom);
+        order.billingDay = order.billingDay || new Date(paidFrom).getDate();
+      }
       // Delivery for a month defaults to the end of that month
-      if (!order.estimatedDelivery && body.estimatedDelivery === undefined) order.estimatedDelivery = order.period.end;
+      if (!order.estimatedDelivery && body.estimatedDelivery === undefined && order.period?.end) order.estimatedDelivery = order.period.end;
     } else if (body.engagement === "one-time") {
       order.period = { start: null, end: null };
     }

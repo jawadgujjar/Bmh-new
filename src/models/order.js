@@ -48,6 +48,12 @@ const OrderSchema = new mongoose.Schema(
     progress: { type: Number, min: 0, max: 100, default: 0 },
     assignedTo: { type: String, default: "", maxlength: 120 },
     startedAt: { type: Date, default: null }, // set when work first starts
+    // Day the client made the first approved payment. Work starts on this
+    // day, and for monthly plans Month 1 (and so the billing date) too.
+    activatedAt: { type: Date, default: null },
+    // Monthly: day of the month each payment is due (from the first payment).
+    // Short months use their last day (31 → Feb 28 → Mar 31).
+    billingDay: { type: Number, default: null, min: 1, max: 31 },
     estimatedDelivery: { type: Date, default: null },
     deliveredAt: { type: Date, default: null }, // set automatically on "delivered"
 
