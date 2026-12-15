@@ -835,6 +835,20 @@ const TipTapEditor = ({ value = "", onChange }) => {
           text-align: center;
         }
 
+        /* Text colour is for the website only. In the admin editor all text
+           stays dark so white / light text never disappears on the white
+           background. The chosen colour is still saved in the HTML (and
+           shown in the toolbar's colour box). */
+        .ProseMirror,
+        .ProseMirror * {
+          color: #1a1a1a !important;
+        }
+        .ProseMirror a,
+        .ProseMirror a * {
+          color: #1677ff !important;
+          text-decoration: underline;
+        }
+
         /* Tables - show borders + pasted cell colors in the editor */
         .ProseMirror table {
           border-collapse: collapse;

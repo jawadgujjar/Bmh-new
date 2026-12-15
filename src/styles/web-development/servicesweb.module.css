@@ -154,3 +154,21 @@
     font-size: 0.9rem;
   }
 }
+/* Descriptions come from the CMS and often carry colours pasted from
+   Google Docs (white / black / dark-blue spans). Let the card decide the
+   colour so text is readable on both the dark and the light cards. */
+.cardDescriptionBlack *,
+.cardDescriptionWhite * {
+  color: inherit !important;
+  background-color: transparent !important;
+}
+
+.cardDescriptionBlack a,
+.cardDescriptionBlack a * {
+  color: #ff8c42 !important;
+}
+
+.cardDescriptionWhite a,
+.cardDescriptionWhite a * {
+  color: #c2410c !important;
+}

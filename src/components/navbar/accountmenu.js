@@ -57,7 +57,7 @@ export default function AccountMenu() {
                   <span>{client.email}</span>
                 </div>
               </div>
-              <Link href="/account" className={styles.item} onClick={close}>
+              <Link href="/account" prefetch={false} className={styles.item} onClick={close}>
                 <FiGrid /> My Dashboard
               </Link>
               <Link href="/account?tab=new" className={styles.item} onClick={close}>
@@ -104,7 +104,7 @@ export function DrawerAccountLinks({ onNavigate }) {
           </div>
         </div>
         <div className={styles.drawerRow}>
-          <Link href="/account" onClick={onNavigate} className={styles.primary}>
+          <Link href="/account" prefetch={false} onClick={onNavigate} className={styles.primary}>
             <FiGrid /> Dashboard
           </Link>
           <button

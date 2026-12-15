@@ -18,9 +18,9 @@ function SubHeroDigitalMarketing({
                 <div className={styles.heroGrid}>
                     {/* Left Column: Content */}
                     <div className={styles.mainHerodigital}>
-                        <div className={styles.badgeTag}>
+                        {/* <div className={styles.badgeTag}>
                             <span className={styles.badgeDot}></span> {heading}
-                        </div>
+                        </div> */}
                         
                         <h1 className={styles.heroFirstText}>{heading}</h1>
                         
