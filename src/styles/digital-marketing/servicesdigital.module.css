@@ -118,3 +118,29 @@
   .text2 { font-size: 1rem; margin-bottom: 2rem; }
   .container { padding: 0 1rem; }
 }
+/* Descriptions come from the CMS and often carry colours pasted from
+   Google Docs (white / black / dark-blue spans). Let the card decide the
+   colour so text is readable on both the dark and the light cards. */
+.cardDescriptionBlack *,
+.cardDescriptionWhite * {
+  color: inherit !important;
+  background-color: transparent !important;
+}
+
+.cardDescriptionBlack a,
+.cardDescriptionBlack a * {
+  color: #ff8c42 !important;
+}
+
+.cardDescriptionWhite a,
+.cardDescriptionWhite a * {
+  color: #c2410c !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  /* The light card turns dark here, so its links need the light accent */
+  .cardDescriptionWhite a,
+  .cardDescriptionWhite a * {
+    color: #ff8c42 !important;
+  }
+}

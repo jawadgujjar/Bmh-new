@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Form, Input, Row, Col } from "antd";
 import { FiMail, FiLock, FiUser, FiPhone, FiBriefcase, FiArrowRight } from "react-icons/fi";
 import AuthShell, { Notice } from "@/components/account/authshell";
@@ -10,8 +9,12 @@ import Captcha, { RECAPTCHA_SITE_KEY } from "@/components/captcha/captcha";
 import { useClientSession, useSessionActions, readResponse, passwordRules } from "@/components/account/session";
 import styles from "@/styles/account/account.module.css";
 
+/* Full page load, not router.replace: while logged out the browser cached
+   "/account → /account/login" (middleware redirect / navbar prefetch), and a
+   client-side navigation would reuse it and leave the user on this page. */
+const goToDashboard = () => window.location.replace("/account");
+
 export default function ClientSignupPage() {
-  const router = useRouter();
   const { data: client } = useClientSession();
   const { setClient } = useSessionActions();
   const [loading, setLoading] = useState(false);
@@ -20,8 +23,8 @@ export default function ClientSignupPage() {
   const [captchaReset, setCaptchaReset] = useState(0);
 
   useEffect(() => {
-    if (client) router.replace("/account");
-  }, [client, router]);
+    if (client) goToDashboard();
+  }, [client]);
 
   const onFinish = async ({ confirm, ...values }) => {
     setError("");
@@ -51,7 +54,7 @@ export default function ClientSignupPage() {
         return;
       }
       setClient(result.data.client);
-      router.replace("/account");
+      goToDashboard();
     } catch {
       setError("Network error. Please check your connection and try again.");
     } finally {
