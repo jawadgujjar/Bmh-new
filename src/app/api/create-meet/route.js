@@ -3,6 +3,10 @@ import nodemailer from "nodemailer";
 import { getCalendarClient } from "@/lib/googleCalendar";
 import { safeError, escapeHtml, isEmail, cleanString, rateLimit } from "@/lib/security";
 import { verifyCaptcha } from "@/lib/captcha";
+import dbConnect from "@/lib/mongodb";
+import Meeting from "@/models/meeting";
+import { detectCountry } from "@/lib/meetingCountry";
+import { ADMIN_TIME_ZONE, countryFlag, countryName, formatInZone, zoneAbbr } from "@/lib/meetingTime";
 
 export async function POST(req) {
   const limited = rateLimit(req, { name: "create-meet", limit: 5, windowMs: 60_000 });
@@ -16,7 +20,8 @@ export async function POST(req) {
 
     const name = cleanString(body.name, 120);
     const email = cleanString(body.email, 254);
-    const { dateTime, timeZone = "Asia/Karachi" } = body;
+    // The visitor's own zone (sent by the browser); US time if it's missing
+    const { dateTime, timeZone = ADMIN_TIME_ZONE } = body;
 
     if (!name || !email || !dateTime) {
       return NextResponse.json(
@@ -86,6 +91,27 @@ export async function POST(req) {
 
     const meetLink = response.data.hangoutLink || response.data.conferenceData?.entryPoints?.[0]?.uri;
 
+    // Keep a record for the admin panel (Meetings). The booking itself is
+    // already done, so a failure here must not fail the visitor's request.
+    const country = detectCountry(req, timeZone);
+    try {
+      await dbConnect();
+      await Meeting.create({
+        name,
+        email,
+        startTime,
+        endTime,
+        timeZone,
+        country,
+        meetLink: meetLink || "",
+        eventId: response.data.id || "",
+        htmlLink: response.data.htmlLink || "",
+        page: cleanString(body.page, 300),
+      });
+    } catch (saveErr) {
+      console.error("[create-meet] could not save meeting record", saveErr?.message || saveErr);
+    }
+
     const transporter = nodemailer.createTransport({
       service: "gmail",
       auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
@@ -125,9 +151,12 @@ export async function POST(req) {
               <table style="width: 100%; border-collapse: collapse;">
                 <tr><td style="padding: 8px 0; border-bottom: 1px solid #eee;"><strong>Name:</strong></td><td>${escapeHtml(name)}</td></tr>
                 <tr><td style="padding: 8px 0; border-bottom: 1px solid #eee;"><strong>Email:</strong></td><td>${escapeHtml(email)}</td></tr>
-                <tr><td style="padding: 8px 0; border-bottom: 1px solid #eee;"><strong>Time:</strong></td><td>${escapeHtml(startTime.toLocaleString("en-US", { timeZone }))} (${escapeHtml(timeZone)})</td></tr>
+                <tr><td style="padding: 8px 0; border-bottom: 1px solid #eee;"><strong>Time (US):</strong></td><td><strong>${escapeHtml(formatInZone(startTime, ADMIN_TIME_ZONE))} ${escapeHtml(zoneAbbr(startTime, ADMIN_TIME_ZONE))}</strong></td></tr>
+                <tr><td style="padding: 8px 0; border-bottom: 1px solid #eee;"><strong>Client's time:</strong></td><td>${escapeHtml(formatInZone(startTime, timeZone))} (${escapeHtml(timeZone)})</td></tr>
+                <tr><td style="padding: 8px 0; border-bottom: 1px solid #eee;"><strong>Country:</strong></td><td>${country ? `${countryFlag(country)} ${escapeHtml(countryName(country))}` : "Unknown"}</td></tr>
                 ${meetLink ? `<tr><td style="padding: 8px 0; border-bottom: 1px solid #eee;"><strong>Meet Link:</strong></td><td><a href="${escapeHtml(meetLink)}">${escapeHtml(meetLink)}</a></td></tr>` : ""}
               </table>
+              <p>Accept or reject it from the admin panel under <strong>Meetings</strong>.</p>
               <p style="font-size: 12px; color: #777; margin-top: 30px;">Sent from BMH Brand Marketing Hub</p>
             </div>
           `,

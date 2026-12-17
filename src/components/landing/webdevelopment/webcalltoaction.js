@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { DatePicker, ConfigProvider, theme } from "antd";
 import styles from "../../../styles/landing/webdevelopment/webcalltoaction.module.css";
 import Captcha, { RECAPTCHA_SITE_KEY } from "../../captcha/captcha";
+import { formatInZone, zoneAbbr, zoneCity } from "@/lib/meetingTime";
 
 function WebCalltoaction() {
   const [loading, setLoading] = useState(false);
@@ -15,9 +16,12 @@ function WebCalltoaction() {
   const [email, setEmail] = useState("");
   const [messageType, setMessageType] = useState("");
   const [isClient, setIsClient] = useState(false);
+  const [timeZone, setTimeZone] = useState("");
 
   useEffect(() => {
     setIsClient(true);
+    // The picker works in the visitor's own local time
+    setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
   }, []);
 
   const handleScheduleMeeting = async () => {
@@ -54,6 +58,7 @@ function WebCalltoaction() {
           // ISO (UTC) so the server reads the exact moment the user picked
           dateTime: dateTime.toISOString(),
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          page: window.location.pathname,
           captchaToken,
         }),
       });
@@ -64,8 +69,12 @@ function WebCalltoaction() {
         throw new Error(data.error || "Failed to create meeting");
       }
 
+      const when = timeZone
+        ? `${formatInZone(dateTime.toDate(), timeZone)} (${zoneAbbr(dateTime.toDate(), timeZone)})`
+        : dateTime.format("MM/DD/YYYY h:mm A");
       setMessage(`
         ✅ Meeting scheduled successfully!
+        • Your meeting: ${when}
         • A calendar invite with the Google Meet link was sent to ${email}
         • Admin has been notified
       `);
@@ -253,6 +262,11 @@ function WebCalltoaction() {
                 style={{ width: "100%" }}
               />
             </ConfigProvider>
+            {timeZone && (
+              <p style={{ margin: "6px 0 0", fontSize: "0.8rem", color: "#a0aec0" }}>
+                Times are in your local time: {zoneCity(timeZone)} ({zoneAbbr(new Date(), timeZone)})
+              </p>
+            )}
           </div>
 
           <Captcha onToken={setCaptchaToken} resetSignal={captchaReset} />
