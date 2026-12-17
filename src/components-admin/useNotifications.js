@@ -13,6 +13,7 @@ const LABELS = {
   contactus: "Contact Us message",
   newsletter: "newsletter subscriber",
   payments: "payment",
+  meetings: "meeting booking",
 };
 
 /**

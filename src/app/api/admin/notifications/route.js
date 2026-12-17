@@ -8,6 +8,7 @@ import GetaQuote from "@/models/getaquote";
 import CallToActionQuote from "@/models/calltoactionquote";
 import Contact from "@/models/contactus";
 import Newsletter from "@/models/newsletter";
+import Meeting from "@/models/meeting";
 import { requireAuth } from "@/lib/apiAuth";
 import { safeError } from "@/lib/security";
 
@@ -23,6 +24,8 @@ const SECTIONS = {
   calltoactionquote: (since) => CallToActionQuote.countDocuments({ createdAt: { $gt: since } }),
   contactus: (since) => Contact.countDocuments({ createdAt: { $gt: since } }),
   newsletter: (since) => Newsletter.countDocuments({ createdAt: { $gt: since } }),
+  // Consultations booked from the website since Meetings was last opened
+  meetings: (since) => Meeting.countDocuments({ createdAt: { $gt: since } }),
   // Payments received (waiting for approval) since the section was last opened
   payments: (since) => Payment.countDocuments({ status: "review", paidAt: { $gt: since } }),
 };

@@ -17,6 +17,7 @@ import NewsletterAdmin from "@/components-admin/newsletter";
 import ContactAdmin from "@/components-admin/contactus";
 import BlogAdmin from "@/components-admin/blogs";
 import MeetingSettings from "@/components-admin/meetingSettings";
+import MeetingsAdmin from "@/components-admin/meetings";
 import ClientsAdmin from "@/components-admin/clients";
 import ClientOrdersAdmin from "@/components-admin/clientorders";
 import PaymentsAdmin from "@/components-admin/payments";
@@ -57,6 +58,7 @@ export default function AdminLayout() {
       "calltoactionquote",
       "newsletter",
       "contactus",
+      "meetings",
       "meeting-settings",
       "clients",
       "client-orders",
@@ -105,6 +107,8 @@ export default function AdminLayout() {
         return <NewsletterAdmin />;
       case "contactus":
         return <ContactAdmin />;
+      case "meetings":
+        return <MeetingsAdmin />;
       case "meeting-settings":
         return <MeetingSettings />;
       case "clients":
