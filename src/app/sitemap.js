@@ -1,229 +1,140 @@
+// sitemap.xml: built straight from the database on every request, so a new
+// subcategory, page, portfolio item or blog post appears here as soon as it is
+// saved. (It used to fetch api.brandmarketinghub.com, which doesn't exist, and
+// then fell back to the bmh-new.vercel.app copy of the site.)
+import dbConnect from "@/lib/mongodb";
+import SubCategory from "@/models/subcategory";
+import Page from "@/models/page";
+import Blog from "@/models/blogs";
+import Keyword from "@/models/portfolio";
+
+export const dynamic = "force-dynamic";
+
+const isLocal = process.env.NODE_ENV === "development";
+const BASE_URL = isLocal ? "http://localhost:3000" : "https://brandmarketinghub.com";
+
+// Same slug logic the site uses for these URLs
+const slugify = (str = "") => {
+  if (typeof str !== "string") return "";
+  return str.toLowerCase().replace(/\s+/g, "-").replace(/[^\w-]+/g, "");
+};
+
+// A real "last changed" date from the record, or none at all. A made-up date
+// (like "now") teaches Google to ignore lastmod for the whole sitemap.
+const realDate = (...values) => {
+  for (const v of values) {
+    if (!v) continue;
+    const d = new Date(v);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  return undefined;
+};
+
+const entry = (path, lastModified, changeFrequency, priority) => ({
+  url: `${BASE_URL}${path}`,
+  ...(lastModified ? { lastModified } : {}),
+  changeFrequency,
+  priority,
+});
+
+async function loadData() {
+  try {
+    await dbConnect();
+    const [subcategories, pages, portfolio, blogs] = await Promise.all([
+      SubCategory.find({}).select("slug name category updatedAt createdAt").lean(),
+      Page.find({ isActive: true })
+        .select("slug subcategory updatedAt createdAt")
+        .populate({ path: "subcategory", model: SubCategory, select: "slug" })
+        .sort({ createdAt: -1 })
+        .lean(),
+      Keyword.find({}).select("keyword websites.portfolioPage.header.title updatedAt").lean(),
+      Blog.find({}).select("slug updatedAt").sort({ createdAt: -1 }).lean(),
+    ]);
+    return { subcategories, pages, portfolio, blogs };
+  } catch (err) {
+    console.error("[sitemap] database read failed:", err?.message);
+    return { subcategories: [], pages: [], portfolio: [], blogs: [] };
+  }
+}
+
 export default async function sitemap() {
-  const isLocal = typeof process !== 'undefined' && process.env.NODE_ENV === 'development';
-  
-  // Vercel deployment host handler
-  const currentHost = typeof process !== 'undefined' && process.env.VERCEL_URL 
-    ? `https://${process.env.VERCEL_URL}` 
-    : 'https://bmh-new.vercel.app';
-
-  const BASE_URL = isLocal ? 'http://localhost:3000' : 'https://brandmarketinghub.com';
-
-  // 1. Core Static Pages Array
+  // Static pages carry no lastmod: their content isn't dated anywhere, and a
+  // missing lastmod is better than a wrong one.
+  const homeDate = new Date("2026-05-24");
   const staticPages = [
-    { url: BASE_URL, lastModified: new Date('2026-05-24'), changeFrequency: 'daily', priority: 1.0 },
-    { url: `${BASE_URL}/aboutus`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${BASE_URL}/contactus`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${BASE_URL}/portfolio`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${BASE_URL}/getaquote`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 }, 
-    { url: `${BASE_URL}/privacy-policy`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${BASE_URL}/terms-and-conditions`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
+    entry("", homeDate, "daily", 1.0),
+    entry("/aboutus", undefined, "weekly", 0.8),
+    entry("/contactus", undefined, "weekly", 0.8),
+    entry("/portfolio", undefined, "weekly", 0.8),
+    entry("/getaquote", undefined, "weekly", 0.8),
+    entry("/privacy-policy", undefined, "monthly", 0.5),
+    entry("/terms-and-conditions", undefined, "monthly", 0.5),
   ];
 
-  let dynamicRoutes = [];
-  let portfolioRoutes = [];
-  let blogPosts = [];
+  const { subcategories, pages, portfolio, blogs } = await loadData();
 
-  // Helper code for slug generation matching your component file logic exactly
-  const slugify = (str = "") => {
-    if (typeof str !== 'string') return "";
-    return str.toLowerCase().replace(/\s+/g, "-").replace(/[^\w-]+/g, "");
-  };
-
-  // Universal Network Requester for APIs
-  const fetchData = async (vpsUrl, localPath) => {
-    try {
-      const primaryUrl = isLocal ? `http://localhost:3000${localPath}` : vpsUrl;
-      let res = await fetch(primaryUrl, { next: { revalidate: 60 } });
-      
-      if (!res.ok) {
-        res = await fetch(`${currentHost}${localPath}`, { next: { revalidate: 60 } });
-      }
-
-      if (res.ok) {
-        const parsed = await res.json();
-        return parsed?.success ? parsed.data : (parsed.data || parsed);
-      }
-    } catch (e) {
-      try {
-        const secureFallback = `https://bmh-new.vercel.app${localPath}`;
-        const altRes = await fetch(secureFallback, { next: { revalidate: 60 } });
-        if (altRes.ok) {
-          const altParsed = await altRes.json();
-          return altParsed?.success ? altParsed.data : (altParsed.data || altParsed);
-        }
-      } catch (err) {
-        console.log(`Failed fetching sitemap route data for: ${localPath}`);
-      }
-    }
-    return null;
-  };
-
-  // Sets to handle duplicate entries smoothly
+  const dynamicRoutes = [];
   const uniqueCategories = new Set();
   const uniqueSubcategories = new Set();
 
-  // ========================================================
-  // 2. Main Categories Initialization (Fallback Guard Layer)
-  // ========================================================
-  const masterCategories = [
-    "digital-marketing",
-    "web-development",
-    "app-development"
-  ];
+  // Main categories
+  for (const catSlug of ["digital-marketing", "web-development", "app-development"]) {
+    uniqueCategories.add(catSlug);
+    dynamicRoutes.push(entry(`/${catSlug}`, homeDate, "weekly", 0.9));
+  }
 
-  masterCategories.forEach((catSlug) => {
-    if (!uniqueCategories.has(catSlug)) {
+  // Subcategories (and any extra parent category they name)
+  for (const sub of subcategories) {
+    const catSlug = sub.category ? slugify(String(sub.category).trim()) : "";
+    if (catSlug && !uniqueCategories.has(catSlug)) {
       uniqueCategories.add(catSlug);
-      dynamicRoutes.push({
-        url: `${BASE_URL}/${catSlug}`,
-        lastModified: new Date('2026-05-24'),
-        changeFrequency: 'weekly',
-        priority: 0.9,
-      });
+      dynamicRoutes.push(entry(`/${catSlug}`, realDate(sub.updatedAt, sub.createdAt), "weekly", 0.9));
     }
-  });
 
-  // ========================================================
-  // 3. Subcategory & Parent Category Dynamic Fetch Engine
-  // ========================================================
-  const subcategoryData = await fetchData('https://api.brandmarketinghub.com/subcategories', '/api/subcategories');
+    const subSlug = slugify(String(sub.slug || sub.name || "").trim());
+    if (subSlug && !uniqueSubcategories.has(subSlug)) {
+      uniqueSubcategories.add(subSlug);
+      dynamicRoutes.push(entry(`/${subSlug}`, realDate(sub.updatedAt, sub.createdAt), "weekly", 0.8));
+    }
+  }
 
-  if (subcategoryData && Array.isArray(subcategoryData)) {
-    subcategoryData.forEach((subItem) => {
-      if (subItem) {
-        
-        // --- A. Dynamic Parent Categories Process ---
-        let rawCategory = subItem.category;
-        if (typeof rawCategory === 'object' && rawCategory !== null) {
-          rawCategory = rawCategory.title || rawCategory.name || rawCategory.slug;
-        }
-        
-        if (rawCategory) {
-          const catSlug = slugify(String(rawCategory).trim());
-          if (catSlug && !uniqueCategories.has(catSlug)) {
-            uniqueCategories.add(catSlug);
-            dynamicRoutes.push({
-              url: `${BASE_URL}/${catSlug}`,
-              lastModified: new Date(subItem.updatedAt || subItem.createdAt || Date.now()),
-              changeFrequency: 'weekly',
-              priority: 0.9,
-            });
-          }
-        }
+  // Service pages: /<subcategory>/<page>
+  for (const page of pages) {
+    const subSlug = page.subcategory?.slug ? slugify(String(page.subcategory.slug).trim()) : "";
+    const pageSlug = slugify(String(page.slug || "").trim());
+    if (!subSlug || !pageSlug) continue;
 
-        // --- B. Subcategories Process ---
-        let subName = subItem.slug || subItem.title || subItem.name;
-        const subSlug = slugify(String(subName).trim());
+    if (!uniqueSubcategories.has(subSlug)) {
+      uniqueSubcategories.add(subSlug);
+      dynamicRoutes.push(entry(`/${subSlug}`, realDate(page.updatedAt, page.createdAt), "weekly", 0.8));
+    }
+    dynamicRoutes.push(
+      entry(`/${subSlug}/${pageSlug}`, realDate(page.updatedAt, page.createdAt), "weekly", 0.8),
+    );
+  }
 
-        if (subSlug && !uniqueSubcategories.has(subSlug)) {
-          uniqueSubcategories.add(subSlug);
-          dynamicRoutes.push({
-            url: `${BASE_URL}/${subSlug}`,
-            lastModified: new Date(subItem.updatedAt || subItem.createdAt || Date.now()),
-            changeFrequency: 'weekly',
-            priority: 0.8,
-          });
-        }
+  // Portfolio: /portfolio/<keyword>/<project>
+  const portfolioRoutes = [];
+  for (const item of portfolio) {
+    if (!item?.keyword) continue;
+    const categorySlug = slugify(item.keyword);
+    const date = realDate(item.updatedAt);
+    portfolioRoutes.push(entry(`/portfolio/${categorySlug}`, date, "weekly", 0.8));
+
+    for (const site of Array.isArray(item.websites) ? item.websites : []) {
+      const projectTitle = site?.portfolioPage?.header?.title;
+      if (projectTitle) {
+        portfolioRoutes.push(
+          entry(`/portfolio/${categorySlug}/${slugify(projectTitle)}`, date, "monthly", 0.7),
+        );
       }
-    });
+    }
   }
 
-  // ========================================================
-  // 4. Dynamic Pages Engine (Child inner pages handler)
-  // ========================================================
-  const pagesData = await fetchData('https://api.brandmarketinghub.com/pages', '/api/page'); 
-  
-  if (pagesData && Array.isArray(pagesData)) {
-    pagesData.forEach((pageItem) => {
-      if (pageItem && pageItem.slug) {
-        
-        let rawSubCategory = pageItem.subCategory || pageItem.subcategory || pageItem.sub_category || pageItem.category;
-        if (typeof rawSubCategory === 'object' && rawSubCategory !== null) {
-          rawSubCategory = rawSubCategory.slug || rawSubCategory.title || rawSubCategory.name;
-        }
-        
-        const subcategoryFolder = rawSubCategory ? slugify(String(rawSubCategory).trim()) : ''; 
-        const pageSlug = slugify(String(pageItem.slug).trim());             
+  // Blog posts
+  const blogPosts = blogs
+    .filter((post) => post?.slug)
+    .map((post) => entry(`/blogs/${post.slug}`, realDate(post.updatedAt), "weekly", 0.7));
 
-        if (subcategoryFolder) {
-          if (!uniqueSubcategories.has(subcategoryFolder)) {
-            uniqueSubcategories.add(subcategoryFolder);
-            dynamicRoutes.push({
-              url: `${BASE_URL}/${subcategoryFolder}`,
-              lastModified: new Date(pageItem.updatedAt || pageItem.createdAt || Date.now()),
-              changeFrequency: 'weekly',
-              priority: 0.8,
-            });
-          }
-
-          dynamicRoutes.push({
-            url: `${BASE_URL}/${subcategoryFolder}/${pageSlug}`,
-            lastModified: new Date(pageItem.updatedAt || pageItem.createdAt || Date.now()),
-            changeFrequency: 'weekly',
-            priority: 0.8,
-          });
-        }
-      }
-    });
-  }
-
-  // ========================================================
-  // 5. Portfolio Nested Engine
-  // ========================================================
-  const portfolioData = await fetchData('https://api.brandmarketinghub.com/portfolio', '/api/portfolio');
-  
-  if (portfolioData && Array.isArray(portfolioData)) {
-    portfolioData.forEach((item) => {
-      if (item && item.keyword) {
-        const categorySlug = slugify(item.keyword);
-
-        portfolioRoutes.push({
-          url: `${BASE_URL}/portfolio/${categorySlug}`,
-          lastModified: new Date(item.updatedAt || Date.now()),
-          changeFrequency: 'weekly',
-          priority: 0.8,
-        });
-
-        const websitesArray = item.websites || [];
-        if (Array.isArray(websitesArray)) {
-          websitesArray.forEach((site) => {
-            const projectTitle = site?.portfolioPage?.header?.title;
-            if (projectTitle) {
-              const projectSlug = slugify(projectTitle);
-              
-              portfolioRoutes.push({
-                url: `${BASE_URL}/portfolio/${categorySlug}/${projectSlug}`,
-                lastModified: new Date(item.updatedAt || Date.now()),
-                changeFrequency: 'monthly',
-                priority: 0.7,
-              });
-            }
-          });
-        }
-      }
-    });
-  }
-
-  // ========================================================
-  // 6. Blogs Dynamic Engine
-  // ========================================================
-  const blogsData = await fetchData('https://api.brandmarketinghub.com/posts', '/api/blogs');
-  if (blogsData && Array.isArray(blogsData)) {
-    blogPosts = blogsData
-      .filter((post) => post && post.slug)
-      .map((post) => ({
-        url: `${BASE_URL}/blogs/${post.slug}`,
-        lastModified: new Date(post.updatedAt || Date.now()),
-        changeFrequency: 'weekly',
-        priority: 0.7,
-      }));
-  }
-
-  // 7. Final Output Compilation
-  return [
-    ...staticPages,
-    ...dynamicRoutes,
-    ...portfolioRoutes,
-    ...blogPosts,
-  ];
+  return [...staticPages, ...dynamicRoutes, ...portfolioRoutes, ...blogPosts];
 }

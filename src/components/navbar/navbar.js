@@ -22,7 +22,82 @@ import {
 import styles from "../../styles/navbar.module.css";
 import AccountMenu, { DrawerAccountLinks } from "./accountmenu";
 
-// Optimized data fetching function
+// Turns the raw lists into what the navbar renders (menu + search index).
+// Used for both the server-provided data and the browser fallback fetch.
+const buildNavbarData = ({ subcategories = {}, allPages = {}, blogs = [], portfolio = [] }) => {
+  const tempSubcats = subcategories;
+  const tempPages = allPages;
+  const blogsData = blogs;
+  const portfolioData = portfolio;
+
+  const content = [];
+
+  content.push(
+    { title: "Digital Marketing", path: "/digital-marketing", type: "Service", parent: "Home", content: "digital marketing seo social media ppc email marketing content marketing" },
+    { title: "Web Development", path: "/web-development", type: "Service", parent: "Home", content: "web development website design frontend backend full stack react nextjs" },
+    { title: "App Development", path: "/app-development", type: "Service", parent: "Home", content: "app development mobile app ios android react native flutter" },
+    { title: "Portfolio", path: "/portfolio", type: "Portfolio", parent: "Home", content: "portfolio projects work samples case studies" }
+  );
+
+  for (const [catKey, subs] of Object.entries(tempSubcats)) {
+    const catName = catKey === "digital-marketing" ? "Digital Marketing" : catKey === "web-development" ? "Web Development" : "App Development";
+    for (const sub of subs) {
+      content.push({
+        title: sub.name,
+        path: `/${sub.slug}`,
+        type: "Category",
+        parent: catName,
+        excerpt: sub.description || "",
+        content: sub.description || sub.keywords || sub.name,
+      });
+
+      const pages = tempPages[sub._id] || [];
+      for (const page of pages) {
+        content.push({
+          title: page.title,
+          path: `/${sub.slug}/${page.slug}`,
+          type: "Page",
+          parent: sub.name,
+          category: catName,
+          excerpt: page.excerpt || page.description || "",
+          content: page.title + " " + (page.description || ""),
+        });
+      }
+    }
+  }
+
+  for (const blog of blogsData) {
+    content.push({
+      title: blog.title,
+      path: `/blogs/${blog.slug || blog._id}`,
+      type: "Blog",
+      parent: "Blogs",
+      excerpt: blog.excerpt || blog.description || "",
+      content: blog.title + " " + (blog.excerpt || blog.description || ""),
+    });
+  }
+
+  for (const item of portfolioData) {
+    content.push({
+      title: item.title,
+      path: `/portfolio/${item.slug || item._id}`,
+      type: "Portfolio",
+      parent: "Portfolio",
+      category: item.category || "",
+      excerpt: item.excerpt || item.description || "",
+      content: item.title + " " + (item.category || "") + " " + (item.description || ""),
+      description: item.description || "",
+    });
+  }
+
+  return {
+    subcategories: tempSubcats,
+    allPages: tempPages,
+    searchableContent: content
+  };
+};
+
+// Browser fallback: only used if the server could not provide the data
 const fetchNavbarData = async () => {
   const categories = [
     "digital-marketing",
@@ -31,7 +106,6 @@ const fetchNavbarData = async () => {
   ];
 
   try {
-    // STEP 1: Sirf basic lists fetch karein (No heavy detail requests!)
     const [subResults, blogsRes, portfolioRes] = await Promise.all([
       Promise.all(
         categories.map((cat) =>
@@ -64,85 +138,19 @@ const fetchNavbarData = async () => {
       return acc;
     }, {});
 
-    let blogsData = Array.isArray(blogsRes) ? blogsRes : blogsRes?.data || [];
-    let portfolioData = Array.isArray(portfolioRes) ? portfolioRes : portfolioRes?.data || [];
-
-    // 🔴 CRITICAL SPEED FIX: 
-    // Humne woh saare heavy fetch loop (/api/blogs/id, /api/page/id) bilkul khatam kar diye hain
-    // jo MBs ke hisab se content download kar ke network ko block kar rahe the.
-
-    const content = [];
-
-    content.push(
-      { title: "Digital Marketing", path: "/digital-marketing", type: "Service", parent: "Home", content: "digital marketing seo social media ppc email marketing content marketing" },
-      { title: "Web Development", path: "/web-development", type: "Service", parent: "Home", content: "web development website design frontend backend full stack react nextjs" },
-      { title: "App Development", path: "/app-development", type: "Service", parent: "Home", content: "app development mobile app ios android react native flutter" },
-      { title: "Portfolio", path: "/portfolio", type: "Portfolio", parent: "Home", content: "portfolio projects work samples case studies" }
-    );
-
-    for (const [catKey, subs] of Object.entries(tempSubcats)) {
-      const catName = catKey === "digital-marketing" ? "Digital Marketing" : catKey === "web-development" ? "Web Development" : "App Development";
-      for (const sub of subs) {
-        content.push({
-          title: sub.name,
-          path: `/${sub.slug}`,
-          type: "Category",
-          parent: catName,
-          excerpt: sub.description || "",
-          content: sub.description || sub.keywords || sub.name,
-        });
-
-        const pages = tempPages[sub._id] || [];
-        for (const page of pages) {
-          content.push({
-            title: page.title,
-            path: `/${sub.slug}/${page.slug}`,
-            type: "Page",
-            parent: sub.name,
-            category: catName,
-            excerpt: page.excerpt || page.description || "",
-            content: page.title + " " + (page.description || ""),
-          });
-        }
-      }
-    }
-
-    for (const blog of blogsData) {
-      content.push({
-        title: blog.title,
-        path: `/blogs/${blog.slug || blog._id}`,
-        type: "Blog",
-        parent: "Blogs",
-        excerpt: blog.excerpt || blog.description || "",
-        content: blog.title + " " + (blog.excerpt || blog.description || ""),
-      });
-    }
-
-    for (const item of portfolioData) {
-      content.push({
-        title: item.title,
-        path: `/portfolio/${item.slug || item._id}`,
-        type: "Portfolio",
-        parent: "Portfolio",
-        category: item.category || "",
-        excerpt: item.excerpt || item.description || "",
-        content: item.title + " " + (item.category || "") + " " + (item.description || ""),
-        description: item.description || "",
-      });
-    }
-
-    return {
+    return buildNavbarData({
       subcategories: tempSubcats,
       allPages: tempPages,
-      searchableContent: content
-    };
+      blogs: Array.isArray(blogsRes) ? blogsRes : blogsRes?.data || [],
+      portfolio: Array.isArray(portfolioRes) ? portfolioRes : portfolioRes?.data || [],
+    });
   } catch (error) {
     console.error("Error fetching navbar data:", error);
     return { subcategories: {}, allPages: {}, searchableContent: [] };
   }
 };
 
-function NavbarBmh() {
+function NavbarBmh({ initialData = null }) {
   const [scrolled, setScrolled] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [activeMega, setActiveMega] = useState(null);
@@ -152,10 +160,14 @@ function NavbarBmh() {
   const [searchResults, setSearchResults] = useState([]);
   const [allSearchableContent, setAllSearchableContent] = useState([]);
 
-  // React Query for instant data
+  // Menu data comes from the server with the page (so the links are in the HTML and
+  // the mega-menu opens instantly). The browser fetch only runs if it's missing.
+  const [serverData] = useState(() => (initialData ? buildNavbarData(initialData) : undefined));
+
   const { data: menuData, isLoading, isFetching } = useQuery({
     queryKey: ['navbarData'],
     queryFn: fetchNavbarData,
+    initialData: serverData,
     staleTime: 10 * 60 * 1000, // 10 minutes
     cacheTime: 30 * 60 * 1000, // 30 minutes
     refetchOnMount: false,

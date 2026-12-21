@@ -1,6 +1,24 @@
 import React from "react";
 import FirstPageBlog from "@/components/blogs/firstpageblog";
 import "../blogs/blogs.css";
+import dbConnect from "@/lib/mongodb";
+import Blog from "@/models/blogs";
+
+// Blog list for the first HTML (same order as /api/blogs). null → the list
+// loads in the browser as before.
+async function getBlogs() {
+  try {
+    await dbConnect();
+    const blogs = await Blog.find({})
+      .select("title slug description category image date")
+      .sort({ createdAt: -1 })
+      .lean();
+    return JSON.parse(JSON.stringify(blogs));
+  } catch (err) {
+    console.error("[blogs] list failed:", err?.message);
+    return null;
+  }
+}
 
 // ✅ 1. Static Metadata for Blogs Listing (Auto-Canonical Injection)
 export const metadata = {
@@ -13,7 +31,9 @@ export const metadata = {
   },
 };
 
-export default function BlogsPage() {
+export default async function BlogsPage() {
+  const initialBlogs = await getBlogs();
+
   // ✅ 2. Schema Markup JSON-LD Definition
   const jsonLd = {
     "@context": "https://schema.org",
@@ -39,7 +59,7 @@ export default function BlogsPage() {
       </header>
 
       <main className="blogs-main-content">
-        <FirstPageBlog />
+        <FirstPageBlog initialBlogs={initialBlogs} />
       </main>
     </div>
   );

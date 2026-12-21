@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import styles from "../../../styles/digital-marketing/sub-category-digital/subkeywordsdigital.module.css";
 import { sanitizeHtml } from "@/lib/sanitize";
 
@@ -10,14 +10,18 @@ function SubKeywordsdigital({
   subcategoryId = "",
   category = "",
   fallbackKeywords = [],
+  // Pages rendered on the server, so every "Learn More" link is in the HTML.
+  // Without them the list is fetched in the browser as before.
+  initialPages = null,
+  subcategorySlug = "",
 }) {
-  const router = useRouter();
-  const [pages, setPages] = useState([]);
+  const [pages, setPages] = useState(initialPages || []);
   const [activePageIndex, setActivePageIndex] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialPages);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (initialPages) return; // already have them from the server
     const fetchPages = async () => {
       if (!subcategoryId) {
         setLoading(false);
@@ -49,9 +53,21 @@ function SubKeywordsdigital({
     };
 
     fetchPages();
-  }, [subcategoryId]);
+  }, [subcategoryId, initialPages]);
 
   const activePage = pages[activePageIndex];
+
+  // Real URL of a page: /<its subcategory>/<page slug>. (The old button went to
+  // /<category>/<slug>, which only reached the page through a redirect.)
+  const pageHref = (page) => {
+    const sub =
+      (page.subcategory && typeof page.subcategory === "object" && page.subcategory.slug) ||
+      subcategorySlug ||
+      category;
+    return `/${sub}/${page.slug}`;
+  };
+  // <a> styled exactly like the old <button>
+  const linkButtonStyle = { textDecoration: "none", color: "#fff", width: "fit-content" };
 
   if (loading) return <div className={styles.loading}>Loading Services...</div>;
   if (!pages.length && !loading) return null;
@@ -94,13 +110,14 @@ function SubKeywordsdigital({
                       sanitizeHtml(page.subcatpagedescr || page.topSection?.description),
                   }}
                 />
-                <button
+                <Link
+                  href={pageHref(page)}
                   className={styles.ctaButton}
-                  onClick={() => router.push(`/${category}/${page.slug}`)}
+                  style={linkButtonStyle}
                 >
                   Learn More About {page.title}
                   <span className={styles.arrow}>→</span>
-                </button>
+                </Link>
               </div>
             )}
           </React.Fragment>
@@ -114,30 +131,38 @@ function SubKeywordsdigital({
           <div className={styles.dividerLine}></div>
         </div>
 
-        {activePage && (
-          <div className={styles.contentSection}>
-            <div className={styles.contentHeader}>
-              <h3 className={styles.contentTitle}>{activePage.title}</h3>
-            </div>
+        {/* Every page's panel is in the HTML (like normal tabs); only the
+            selected one is shown */}
+        {activePage &&
+          pages.map((page, index) => (
             <div
-              className={styles.contentText}
-              dangerouslySetInnerHTML={{
-                __html:
-                  sanitizeHtml(activePage.subcatpagedescr ||
-                  activePage.topSection?.description),
-              }}
-            />
-            <div className={styles.contentFooter}>
-              <button
-                className={styles.ctaButton}
-                onClick={() => router.push(`/${category}/${activePage.slug}`)}
-              >
-                Learn More About {activePage.title}
-                <span className={styles.arrow}>→</span>
-              </button>
+              key={page._id}
+              className={styles.contentSection}
+              style={index === activePageIndex ? undefined : { display: "none" }}
+            >
+              <div className={styles.contentHeader}>
+                <h3 className={styles.contentTitle}>{page.title}</h3>
+              </div>
+              <div
+                className={styles.contentText}
+                dangerouslySetInnerHTML={{
+                  __html:
+                    sanitizeHtml(page.subcatpagedescr ||
+                    page.topSection?.description),
+                }}
+              />
+              <div className={styles.contentFooter}>
+                <Link
+                  href={pageHref(page)}
+                  className={styles.ctaButton}
+                  style={linkButtonStyle}
+                >
+                  Learn More About {page.title}
+                  <span className={styles.arrow}>→</span>
+                </Link>
+              </div>
             </div>
-          </div>
-        )}
+          ))}
       </div>
 
       {error && <p className={styles.errorText}>{error}</p>}
