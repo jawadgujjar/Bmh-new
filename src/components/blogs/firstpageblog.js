@@ -4,18 +4,35 @@ import React, { useEffect, useState, Suspense } from 'react'; // Suspense add ki
 import { Row, Col, Card, Input, Button, List, Tag, Spin } from 'antd';
 import { SearchOutlined, CalendarOutlined } from '@ant-design/icons';
 import { useRouter, useSearchParams } from 'next/navigation'; // useSearchParams add kiya
+import Link from 'next/link';
 import styles from '../../styles/blogs/firstpageblog.module.css';
 import MainpageForm from './mainpageform';
 
 const { Search } = Input;
 
+// Category list with counts (sidebar)
+const buildCategories = (blogsArray) => {
+  const categoryMap = {};
+  blogsArray.forEach((blog) => {
+    if (blog?.category) {
+      categoryMap[blog.category] = (categoryMap[blog.category] || 0) + 1;
+    }
+  });
+  return Object.keys(categoryMap).map((cat) => ({
+    name: cat,
+    count: categoryMap[cat],
+  }));
+};
+
 // Search params read karne ke liye logic
-const BlogListContent = () => {
+// initialBlogs: list rendered on the server (so the post links are in the HTML).
+// Without it the list is fetched in the browser as before.
+const BlogListContent = ({ initialBlogs = null }) => {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [blogPosts, setBlogPosts] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [blogPosts, setBlogPosts] = useState(initialBlogs || []);
+  const [categories, setCategories] = useState(() => buildCategories(initialBlogs || []));
+  const [loading, setLoading] = useState(!initialBlogs);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
 
@@ -30,6 +47,7 @@ const BlogListContent = () => {
   }, [searchParams]);
 
   useEffect(() => {
+    if (initialBlogs) return; // already have them from the server
     const fetchBlogs = async () => {
       try {
         const res = await fetch("/api/blogs");
@@ -37,19 +55,7 @@ const BlogListContent = () => {
         const data = await res.json();
         const blogsArray = Array.isArray(data) ? data : [];
         setBlogPosts(blogsArray);
-
-        const categoryMap = {};
-        blogsArray.forEach((blog) => {
-          if (blog?.category) {
-            categoryMap[blog.category] = (categoryMap[blog.category] || 0) + 1;
-          }
-        });
-
-        const categoryArray = Object.keys(categoryMap).map((cat) => ({
-          name: cat,
-          count: categoryMap[cat],
-        }));
-        setCategories(categoryArray);
+        setCategories(buildCategories(blogsArray));
       } catch (error) {
         console.error("Blog API error:", error);
       } finally {
@@ -57,7 +63,7 @@ const BlogListContent = () => {
       }
     };
     fetchBlogs();
-  }, []);
+  }, [initialBlogs]);
 
   const filteredBlogs = blogPosts.filter((post) => {
     // Category select ho toh sirf usi category ke blogs (exact match)
@@ -126,12 +132,20 @@ const BlogListContent = () => {
               >
                 <div className={styles.cardMeta}>
                   <Tag color={ORANGE_COLOR}>{post?.category || "Uncategorized"}</Tag>
-                  <span className={styles.postDate}>
+                  <span className={styles.postDate} suppressHydrationWarning>
                     <CalendarOutlined style={{ marginRight: 5 }} />
                     {post?.date ? new Date(post.date).toLocaleDateString() : "No date"}
                   </span>
                 </div>
-                <h3 className={styles.postTitle} onClick={() => handleReadMore(post)}>{post?.title}</h3>
+                <h3 className={styles.postTitle}>
+                  {post?.slug ? (
+                    <Link href={`/blogs/${post.slug}`} style={{ color: "inherit", textDecoration: "none" }}>
+                      {post?.title}
+                    </Link>
+                  ) : (
+                    post?.title
+                  )}
+                </h3>
                 <p className={styles.postDescription}>{post?.description}</p>
                 <Button 
                   type="primary" 
@@ -183,10 +197,10 @@ const BlogListContent = () => {
 };
 
 // Next.js mein useSearchParams ko hamesha Suspense mein wrap karna chahiye
-export default function FirstPageBlog() {
+export default function FirstPageBlog({ initialBlogs = null }) {
   return (
     <Suspense fallback={<Spin size="large" />}>
-      <BlogListContent />
+      <BlogListContent initialBlogs={initialBlogs} />
     </Suspense>
   );
 }

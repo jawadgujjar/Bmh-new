@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import Footer from "src/components/footer/footer";
 import NavbarBmh from "src/components/navbar/navbar";
 
-export default function ClientLayoutWrapper({ children }) {
+export default function ClientLayoutWrapper({ children, navData = null }) {
   const pathname = usePathname();
   const isAdminRoute = pathname.startsWith("/admin");
 
@@ -15,7 +15,7 @@ export default function ClientLayoutWrapper({ children }) {
   return (
     <>
       <div className="site-wrapper" style={{ position: "relative" }}>
-        {!isAdminRoute && <NavbarBmh />}
+        {!isAdminRoute && <NavbarBmh initialData={navData} />}
 
         <Breadcrumbs />
 

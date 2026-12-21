@@ -5,6 +5,7 @@ import "./globals.css";
 import ClientLayoutWrapper from "./ClientLayoutWrapper";
 import QueryProvider from "@/components/query-provider/queryprovider";
 import Script from "next/script";
+import { getNavData } from "@/lib/siteNav";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,10 @@ export const metadata = {
   },
 };
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  // Navbar menu data, rendered on the server so its links are in the HTML
+  const navData = await getNavData();
+
   return (
     <html lang="en" suppressHydrationWarning>
       <body
@@ -49,7 +53,7 @@ export default function RootLayout({ children }) {
         suppressHydrationWarning
       >
         <QueryProvider>
-          <ClientLayoutWrapper>
+          <ClientLayoutWrapper navData={navData}>
             {children}
           </ClientLayoutWrapper>
         </QueryProvider>

@@ -33,6 +33,14 @@ const nextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
+      {
+        // The Vercel copy of the site (bmh-new.vercel.app and preview URLs) must
+        // never be indexed. Only applies when the request host is *.vercel.app,
+        // so brandmarketinghub.com is not affected.
+        source: "/:path*",
+        has: [{ type: "host", value: "(?<vercelhost>.*)\\.vercel\\.app" }],
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
     ];
   },
 

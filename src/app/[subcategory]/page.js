@@ -47,6 +47,33 @@ async function getSubCategoriesByCategory(category) {
   }
 }
 
+// 2c. Child pages of this subcategory (same API the section used in the browser).
+// null on failure → the section fetches them in the browser as before.
+async function getSubCategoryPages(subcategoryId) {
+  try {
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"}/api/page?subcategory=${subcategoryId}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return null;
+    const result = await res.json();
+    const list =
+      result?.success && Array.isArray(result.data) ? result.data : Array.isArray(result) ? result : null;
+    if (!list) return null;
+    // Only the fields the section shows (keeps the page light)
+    return list.map((p) => ({
+      _id: p._id,
+      title: p.title,
+      slug: p.slug,
+      subcatpagedescr: p.subcatpagedescr,
+      topSection: { description: p.topSection?.description },
+      subcategory: p.subcategory?.slug ? { slug: p.subcategory.slug } : null,
+    }));
+  } catch (error) {
+    return null;
+  }
+}
+
 // 🔥 3. Next.js Dynamic Metadata Function (Auto-Canonical Fixed)
 export async function generateMetadata({ params }) {
   const { subcategory } = await params;
@@ -84,6 +111,8 @@ export default async function SubcategoryPage({ params }) {
   const subcategoryData = await getSubCategoryData(subcategory);
 
   if (!subcategoryData) return notFound();
+
+  const childPages = await getSubCategoryPages(subcategoryData._id);
 
   const sortedSections =
     subcategoryData.sections?.sort((a, b) => (a.order || 0) - (b.order || 0)) ||
@@ -157,6 +186,8 @@ export default async function SubcategoryPage({ params }) {
           }
           subcategoryId={subcategoryData._id}
           category={subcategoryData.category}
+          initialPages={childPages}
+          subcategorySlug={subcategoryData.slug}
         />
       </div>
 
