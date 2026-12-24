@@ -4,8 +4,6 @@ import React, { useState, useEffect } from "react";
 import { Collapse } from "antd";
 import { PlusOutlined, MinusOutlined } from "@ant-design/icons";
 
-const { Panel } = Collapse;
-
 export default function SubFaqs({
   faqs = [],
   title = "Frequently Asked Questions",
@@ -32,7 +30,8 @@ export default function SubFaqs({
     >
       {/* Header Section */}
       <div style={{ textAlign: "center", marginBottom: "40px" }}>
-        <h1
+        {/* h2, not h1: the page hero already has the page's one <h1> */}
+        <h2
           style={{
             fontSize: "2.5rem",
             color: "#000000",
@@ -49,7 +48,7 @@ export default function SubFaqs({
           ) : (
             title
           )}
-        </h1>
+        </h2>
         <p style={{ fontSize: "1.1rem", color: "#666" }}>
           Find answers to common questions about our services
         </p>
@@ -69,38 +68,38 @@ export default function SubFaqs({
             {isActive ? "-" : "+"}
           </span>
         )}
-      >
-        {activeFaqs.map((faq, index) => {
+        items={activeFaqs.map((faq, index) => {
           const isActive = activeKey.includes(index.toString());
 
-          return (
-            <Panel
-              key={index}
-              header={
-                <h3
-                  style={{
-                    margin: 0,
-                    fontSize: "1.1rem",
-                    fontWeight: "600",
-                    color: "#000000",
-                    padding: "10px 0",
-                  }}
-                >
-                  {faq.question}
-                </h3>
-              }
-              style={{
-                marginBottom: "16px",
-                backgroundColor: isActive ? "#ffffff" : "#f8f8f8",
-                borderRadius: "8px",
-                border: isActive ? "1px solid #FD7E14" : "1px solid #e2e8f0",
-                boxShadow: isActive
-                  ? "0 4px 6px rgba(253, 126, 20, 0.1)"
-                  : "none",
-                overflow: "hidden",
-                transition: "all 0.3s ease",
-              }}
-            >
+          // Same panel as before, written as an antd `items` entry
+          // (the old <Panel> children form is deprecated)
+          return {
+            key: index.toString(),
+            label: (
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: "1.1rem",
+                  fontWeight: "600",
+                  color: "#000000",
+                  padding: "10px 0",
+                }}
+              >
+                {faq.question}
+              </h3>
+            ),
+            style: {
+              marginBottom: "16px",
+              backgroundColor: isActive ? "#ffffff" : "#f8f8f8",
+              borderRadius: "8px",
+              border: isActive ? "1px solid #FD7E14" : "1px solid #e2e8f0",
+              boxShadow: isActive
+                ? "0 4px 6px rgba(253, 126, 20, 0.1)"
+                : "none",
+              overflow: "hidden",
+              transition: "all 0.3s ease",
+            },
+            children: (
               <div
                 style={{
                   padding: "0px 10px 20px 10px",
@@ -112,10 +111,10 @@ export default function SubFaqs({
               >
                 {faq.answer}
               </div>
-            </Panel>
-          );
+            ),
+          };
         })}
-      </Collapse>
+      />
 
       {/* Contact Section */}
       <div

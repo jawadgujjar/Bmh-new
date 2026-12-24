@@ -6,5 +6,8 @@ import DOMPurify from "isomorphic-dompurify";
 // javascript: URLs, iframes, etc. Works on both server and client.
 export function sanitizeHtml(html) {
   if (!html || typeof html !== "string") return "";
-  return DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
+  // Editor slip: phone/email links saved as "/tel:..." or "/mailto:..." become
+  // broken site URLs (404). Turn them back into real tel:/mailto: links.
+  const fixed = html.replace(/href=(["'])\/+(tel|mailto):/gi, "href=$1$2:");
+  return DOMPurify.sanitize(fixed, { USE_PROFILES: { html: true } });
 }

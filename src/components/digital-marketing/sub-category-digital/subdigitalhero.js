@@ -28,8 +28,13 @@ function SubHeroDigitalMarketing({
                         <div className={styles.growText}>
                             {renderHtml ? (
                                 <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(description) }} />
-                            ) : (
+                            ) : typeof description === "string" ? (
                                 <p className={styles.herodes}>{description}</p>
+                            ) : (
+                                // Pages pass the description as an HTML block (<div>…<p>…</p></div>).
+                                // A <div> can't sit inside a <p> (that broke hydration), so it
+                                // gets a <div> wrapper with the same (margin: 0) style.
+                                <div className={styles.herodes}>{description}</div>
                             )}
                         </div>
                         

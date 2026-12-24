@@ -5,6 +5,7 @@ import PortfolioRemain from "@/components/portfolio/portfolioremaining";
 import Herofirstportfolio1 from "@/components/portfolio/herofirstportfolio";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { getPortfolioKeywords } from "@/lib/portfolioList";
 
 // Slug بنانے کا function
 const slugify = (str = "") =>
@@ -51,6 +52,8 @@ export default async function CategoryPage({ params }) {
 
   if (!categoryMatch) notFound();
 
+  const initialKeywords = await getPortfolioKeywords();
+
   return (
     <main>
       {/* ⚠️ Ab yahan purane <SEO /> component ki zaroorat nahi kyun k upar generateMetadata sab handle kar raha hai */}
@@ -61,7 +64,7 @@ export default async function CategoryPage({ params }) {
           subtitle: `Our ${categoryMatch.keyword} Portfolio`,
         }}
       />
-      <PortfolioRemain initialCategory={categoryMatch.keyword} />
+      <PortfolioRemain initialCategory={categoryMatch.keyword} initialKeywords={initialKeywords} />
     </main>
   );
 }

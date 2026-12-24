@@ -60,9 +60,10 @@ function Getaquotefaq() {
   return (
     <div className={styles.faqContainer}>
       <div className={styles.faqHeader}>
-        <h1>
+        {/* h2, not h1: the page already has its one <h1> */}
+        <h2>
           <span className={styles.frequently}>Frequently</span> Asked Questions
-        </h1>
+        </h2>
         <p>Find answers to common questions about our products and services</p>
       </div>
 
