@@ -61,6 +61,12 @@ const nextConfig = {
       },
       { source: "/process", destination: "/", permanent: true },
       { source: "/digital-branding-solutions", destination: "/digital-marketing", permanent: true },
+      // Slug spelling fixed in the admin panel (link-bilding → link-building)
+      {
+        source: "/seo-services/link-bilding-services",
+        destination: "/seo-services/link-building-services",
+        permanent: true,
+      },
     ];
   },
 

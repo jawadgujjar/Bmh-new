@@ -12,7 +12,8 @@
   margin-bottom: 40px;
 }
 
-.faqHeader h1 {
+.faqHeader h1,
+.faqHeader h2 {
   font-size: 2.5rem;
   color: #000000; /* Black color */
   margin-bottom: 10px;
@@ -124,7 +125,8 @@ color: #FD7E14;
     padding: 20px 15px;
   }
 
-  .faqHeader h1 {
+  .faqHeader h1,
+  .faqHeader h2 {
     font-size: 2rem;
   }
 

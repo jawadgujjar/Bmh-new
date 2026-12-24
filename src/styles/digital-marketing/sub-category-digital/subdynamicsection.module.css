@@ -279,12 +279,21 @@
 }
 
 .counterGrid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 22px;
+  /* Flex + wrap (not a 4-column grid) so any number of cards stays centred:
+     max 4 per row; 3 cards sit in the middle, 5 = 4 + 1 centred, etc. */
+  --counter-gap: 22px;
+  --counter-cols: 4;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--counter-gap);
 }
 
 .counterCard {
+  /* Same width a card had in the old 4-column grid */
+  flex: 0 0 calc((100% - (var(--counter-cols) - 1) * var(--counter-gap)) / var(--counter-cols));
+  max-width: calc((100% - (var(--counter-cols) - 1) * var(--counter-gap)) / var(--counter-cols));
+  box-sizing: border-box;
   background: #111a2e;
   border: 1px solid #1e293b;
   border-radius: 16px;
@@ -316,7 +325,7 @@
 
 @media (max-width: 992px) {
   .counterGrid {
-    grid-template-columns: repeat(2, 1fr);
+    --counter-cols: 2;
   }
 }
 
@@ -342,7 +351,7 @@
 
 @media (max-width: 480px) {
   .counterGrid {
-    grid-template-columns: 1fr;
+    --counter-cols: 1;
   }
 }
 

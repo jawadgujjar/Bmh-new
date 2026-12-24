@@ -67,6 +67,7 @@ export default async function sitemap() {
     entry("/contactus", undefined, "weekly", 0.8),
     entry("/portfolio", undefined, "weekly", 0.8),
     entry("/getaquote", undefined, "weekly", 0.8),
+    entry("/blogs", undefined, "weekly", 0.8),
     entry("/privacy-policy", undefined, "monthly", 0.5),
     entry("/terms-and-conditions", undefined, "monthly", 0.5),
   ];

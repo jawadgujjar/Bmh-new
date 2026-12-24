@@ -1,6 +1,7 @@
 // app/portfolio/page.js
 import Herofirstportfolio1 from "@/components/portfolio/herofirstportfolio";
 import PortfolioRemain from "@/components/portfolio/portfolioremaining";
+import { getPortfolioKeywords } from "@/lib/portfolioList";
 
 // ✅ Next.js Native Metadata Configuration (Professional Engine)
 export const metadata = {
@@ -13,13 +14,15 @@ export const metadata = {
   },
 };
 
-export default function PortfolioPage() {
+export default async function PortfolioPage() {
+  const initialKeywords = await getPortfolioKeywords();
+
   return (
     <main>
       {/* ⚠️ Ab yahan <SEO /> component ki zaroorat nahi hai */}
       
       <Herofirstportfolio1 />
-      <PortfolioRemain />
+      <PortfolioRemain initialKeywords={initialKeywords} />
     </main>
   );
 }

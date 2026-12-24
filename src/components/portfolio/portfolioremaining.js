@@ -13,39 +13,44 @@ const slugify = (text) =>
     .replace(/\s+/g, "-")
     .replace(/[^\w-]+/g, "");
 
-const PortfolioRemain = ({ initialCategory = "All" }) => {
+// 🔹 Unique categories + flattened projects from the keyword list
+const buildPortfolio = (keywordsData = []) => {
+  const uniqueKeywords = [...new Set(keywordsData.map((item) => item.keyword))];
+  const flattenedWebsites = keywordsData.flatMap((keywordItem) =>
+    (keywordItem.websites || []).map((website) => ({
+      ...website,
+      keyword: keywordItem.keyword,
+      categorySlug: slugify(keywordItem.keyword), // ✅ pre-slugify for safe routing
+      projectSlug: slugify(website?.portfolioPage?.header?.title || ""), // ✅ slug for project
+    })),
+  );
+  return { categories: ["All", ...uniqueKeywords], projects: flattenedWebsites };
+};
+
+// initialKeywords: list rendered on the server, so every project link is in the
+// HTML. Without it the list is fetched in the browser as before.
+const PortfolioRemain = ({ initialCategory = "All", initialKeywords = null }) => {
   const [activeCategory, setActiveCategory] = useState(initialCategory);
-  const [portfolioData, setPortfolioData] = useState([]);
-  const [categories, setCategories] = useState(["All"]);
+  const [portfolioData, setPortfolioData] = useState(() =>
+    initialKeywords ? buildPortfolio(initialKeywords).projects : [],
+  );
+  const [categories, setCategories] = useState(() =>
+    initialKeywords ? buildPortfolio(initialKeywords).categories : ["All"],
+  );
   const router = useRouter();
 
-  // 🔹 Fetch portfolio data from API
+  // 🔹 Fetch portfolio data from API (only if the server didn't provide it)
   useEffect(() => {
+    if (initialKeywords) return;
     const fetchPortfolioData = async () => {
       try {
         const response = await fetch("/api/portfolio");
         const result = await response.json();
 
         if (result.success) {
-          const keywordsData = result.data || [];
-
-          // 🔹 Extract unique categories
-          const uniqueKeywords = [
-            ...new Set(keywordsData.map((item) => item.keyword)),
-          ];
-          setCategories(["All", ...uniqueKeywords]);
-
-          // 🔹 Flatten all projects with category info
-          const flattenedWebsites = keywordsData.flatMap((keywordItem) =>
-            (keywordItem.websites || []).map((website) => ({
-              ...website,
-              keyword: keywordItem.keyword,
-              categorySlug: slugify(keywordItem.keyword), // ✅ pre-slugify for safe routing
-              projectSlug: slugify(website?.portfolioPage?.header?.title || ""), // ✅ slug for project
-            })),
-          );
-
-          setPortfolioData(flattenedWebsites);
+          const built = buildPortfolio(result.data || []);
+          setCategories(built.categories);
+          setPortfolioData(built.projects);
         }
       } catch (error) {
         console.error("Error fetching portfolio data:", error);
@@ -53,7 +58,7 @@ const PortfolioRemain = ({ initialCategory = "All" }) => {
     };
 
     fetchPortfolioData();
-  }, []);
+  }, [initialKeywords]);
 
   // 🔹 Handle category button click
   const handleCategoryClick = (category) => {

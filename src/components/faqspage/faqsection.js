@@ -33,7 +33,7 @@ export default function FaqSection({ heading, description, faqs }) {
           margin-bottom: 40px;
         }
 
-        .faqHeader h1 {
+        .faqHeader h2 {
           font-size: 2.5rem;
           color: #000000;
           margin-bottom: 10px;
@@ -168,7 +168,7 @@ export default function FaqSection({ heading, description, faqs }) {
             padding: 20px 15px;
           }
 
-          .faqHeader h1 {
+          .faqHeader h2 {
             font-size: 2rem;
           }
 
@@ -189,9 +189,10 @@ export default function FaqSection({ heading, description, faqs }) {
 
       <div className="faqContainer">
         <div className="faqHeader">
-          <h1>
+          {/* h2, not h1: the page hero already has the page's one <h1> */}
+          <h2>
             <span className="frequently">{firstWord}</span> {restHeading}
-          </h1>
+          </h2>
           <p>{description}</p>
         </div>
 
