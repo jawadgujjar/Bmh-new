@@ -41,9 +41,11 @@ const Forwhom = () => {
       <Row gutter={[48, 32]} align="middle">
         <Col xs={24} md={12}>
           <div className={styles.contentSection}>
-            <h1 className={styles.subTitle}>
+            {/* h2, not h1: the home page's one <h1> is "Services We Offer?" (services.js).
+                Size comes from .subTitle, so it looks exactly the same. */}
+            <h2 className={styles.subTitle}>
               Your Brand Should Be Clear. Memorable. Easy to Trust.
-            </h1>
+            </h2>
             <p className={styles.description}>
               Brand Marketing Hub helps businesses across the USA turn spread
               ideas into clear, confident, and consistent brands. We design

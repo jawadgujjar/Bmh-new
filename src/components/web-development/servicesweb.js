@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import styles from "@/styles/digital-marketing/servicesdigital.module.css";
 import { sanitizeHtml } from "@/lib/sanitize";
 
-export default function Webservices1({ category }) {
-  const [services, setServices] = useState([]);
+// initialServices: cards loaded on the server (see src/lib/serviceCards.js) so
+// they are in the first HTML. When it is missing, the browser fetch runs as before.
+export default function Webservices1({ category, initialServices = null }) {
+  const [services, setServices] = useState(initialServices || []);
   const router = useRouter();
 
   useEffect(() => {
-    if (!category) return;
+    if (!category || initialServices) return;
 
     const fetchData = async () => {
       try {
@@ -24,7 +26,7 @@ export default function Webservices1({ category }) {
     };
 
     fetchData();
-  }, [category]);
+  }, [category, initialServices]);
 
   return (
     <div className={styles.container}>

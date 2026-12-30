@@ -23,6 +23,11 @@ const nextConfig = {
   // Don't advertise the framework
   poweredByHeader: false,
 
+  // Always put <title>/<meta description> in the <head> of the first HTML, for
+  // every visitor and crawler (Next 15 otherwise streams them into <body> for
+  // browsers it doesn't recognise as bots).
+  htmlLimitedBots: /.*/,
+
   images: {
     unoptimized: true,
   },
@@ -61,6 +66,19 @@ const nextConfig = {
       },
       { source: "/process", destination: "/", permanent: true },
       { source: "/digital-branding-solutions", destination: "/digital-marketing", permanent: true },
+      // www → bare domain (one host for Google, not two copies of the site)
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.brandmarketinghub.com" }],
+        destination: "https://brandmarketinghub.com/:path*",
+        permanent: true,
+      },
+      // GMB page slug was renamed in the admin panel
+      {
+        source: "/seo-services/google-my-business-profile-optimization-service",
+        destination: "/seo-services/gmb-optimization-services",
+        permanent: true,
+      },
       // Slug spelling fixed in the admin panel (link-bilding → link-building)
       {
         source: "/seo-services/link-bilding-services",

@@ -9,6 +9,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@ant-design/cssinjs": "^1.24.0",
     "@ant-design/icons": "6.1.0",
     "@floating-ui/dom": "^1.7.5",
     "@mdi/js": "^7.4.47",

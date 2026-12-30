@@ -1,3 +1,4 @@
+import { getServiceCards } from "@/lib/serviceCards";
 import Aboutdigital from "@/components/digital-marketing/aboutdigital";
 import Calltoactiondigital1 from "@/components/digital-marketing/calltoactiondigital1";
 import Calltoactiondigital2 from "@/components/digital-marketing/calltoactiondigital2";
@@ -51,7 +52,9 @@ export async function generateMetadata() {
 }
 
 // 2. Main Page Component (As a Clean Server Component)
-export default function DigitalmarketingPage() {
+export default async function DigitalmarketingPage() {
+  // Service cards rendered on the server so Google sees them (null → browser fetch)
+  const services = await getServiceCards("digital-marketing");
   return (
     <main>
       {/* 🔥 3. Schema Markup Script Injection (Structured Data for Google Bot) */}
@@ -68,7 +71,7 @@ export default function DigitalmarketingPage() {
       <Alice/>
       <Aboutdigital/>
       <Whydigital/>
-      <Digitalservices1 category="digital-marketing" />
+      <Digitalservices1 category="digital-marketing" initialServices={services} />
       <Keywordsdigital/>
       {/* <Calltoactiondigital1/> */}
       
