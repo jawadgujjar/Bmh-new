@@ -75,10 +75,10 @@ function Calltoactionweb2() {
           </p>
 
           <div className={styles.ctaActions}>
-            <a href="tel:2134167355" className={styles.ctaButton}>
+            <a href="tel:+18132140535" className={styles.ctaButton}>
               <div className={styles.buttonContent}>
                 <FaPhone className={styles.phoneIcon} />
-                <span>(213) 416-7355</span>
+                <span>(813) 214-0535</span>
                 <div className={styles.buttonHoverEffect}></div>
               </div>
             </a>
@@ -111,7 +111,7 @@ function Calltoactionweb2() {
                 ×
               </button>
               <div className={styles.modalScrollBox}>
-                <WebCalltoaction />
+                <WebCalltoaction inModal />
               </div>
             </div>
           </div>

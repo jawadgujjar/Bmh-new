@@ -85,7 +85,7 @@ export async function generateMetadata({ params }) {
       title: subcategoryData?.name || "Subcategory",
       alternates: {
         // Fallback safe canonical injection
-        canonical: `${siteUrl}/${subcategory}`,
+        canonical: `${siteUrl}/${subcategoryData?.slug || subcategory}`,
       },
     }; 
   }
@@ -100,7 +100,7 @@ export async function generateMetadata({ params }) {
     // ✅ Yeh block aap ka exact dynamic subcategory path canonical tag me push karega
     alternates: {
       // Is se dynamic banyega: https://brandmarketinghub.com/your-subcategory-slug
-      canonical: `${siteUrl}/${subcategory}`, 
+      canonical: `${siteUrl}/${subcategoryData?.slug || subcategory}`, 
     },
   };
 }

@@ -6,6 +6,7 @@ import ClientLayoutWrapper from "./ClientLayoutWrapper";
 import QueryProvider from "@/components/query-provider/queryprovider";
 import Script from "next/script";
 import { getNavData } from "@/lib/siteNav";
+import AntdStyleRegistry from "@/components/AntdStyleRegistry";
 
 export const dynamic = "force-dynamic";
 
@@ -28,10 +29,8 @@ export const metadata = {
   title: "Luxury Digital Branding & Marketing Solutions in USA | BMH",
   description: "Transform your business with premium digital branding and marketing solutions in the USA. Stand out, attract clients, and grow with BMH. Get started now.",
   
-  // 2. Automatic Canonical Tag Injection
-  alternates: {
-    canonical: '/', 
-  },
+  // Canonical is set per page (home: app/page.js). Not here: a layout-level
+  // canonical is inherited by every page without its own, 404s included.
 
   robots: {
     index: true,
@@ -39,6 +38,19 @@ export const metadata = {
   },
   icons: {
     icon: '/BMG_Favicon.png',
+  },
+
+  // Default social-share preview (Facebook, LinkedIn, WhatsApp, X). Pages that
+  // set their own openGraph (e.g. blog posts) replace it.
+  openGraph: {
+    type: 'website',
+    siteName: 'Brand Marketing Hub',
+    locale: 'en_US',
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'Brand Marketing Hub' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    images: ['/og-image.png'],
   },
 };
 
@@ -52,11 +64,16 @@ export default async function RootLayout({ children }) {
         className={`${geistSans.variable} ${geistMono.variable}`}
         suppressHydrationWarning
       >
-        <QueryProvider>
-          <ClientLayoutWrapper navData={navData}>
-            {children}
-          </ClientLayoutWrapper>
-        </QueryProvider>
+        {/* AntdStyleRegistry puts antd's styles into the server HTML, so antd
+            components (cards, buttons, FAQ) arrive styled instead of jumping
+            into place after JavaScript loads (layout shift / flash) */}
+        <AntdStyleRegistry>
+          <QueryProvider>
+            <ClientLayoutWrapper navData={navData}>
+              {children}
+            </ClientLayoutWrapper>
+          </QueryProvider>
+        </AntdStyleRegistry>
 
         {/* Chat script */}
         <Script id="tawk-chat-script" strategy="afterInteractive">

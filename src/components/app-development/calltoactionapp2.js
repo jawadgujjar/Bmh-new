@@ -138,7 +138,7 @@ function Calltoactionapp2() {
               ×
             </button>
             <div className={styles.modalScrollBox}>
-              <WebCalltoaction />
+              <WebCalltoaction inModal />
             </div>
           </div>
         </div>

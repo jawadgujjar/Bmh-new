@@ -39,6 +39,14 @@ export async function generateMetadata({ params }) {
       description,
       url: canonicalUrl,
       type: "article",
+      siteName: "Brand Marketing Hub",
+      images: [{ url: blog.image || "/og-image.png", alt: blog.title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [blog.image || "/og-image.png"],
     },
   };
 }

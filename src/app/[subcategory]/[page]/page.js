@@ -83,7 +83,7 @@ export async function generateMetadata({ params }) {
       title: pageData?.title || "Brand Marketing Hub",
       alternates: {
         // Fallback exact path matching rule
-        canonical: `${siteUrl}/${canonicalSub}/${page}`,
+        canonical: `${siteUrl}/${canonicalSub}/${pageData.slug || page}`,
       },
     };
   }
@@ -100,7 +100,7 @@ export async function generateMetadata({ params }) {
     // ✅ Yeh block aap ka complete nested dynamic path code injector canonical engine me run karega
     alternates: {
       // Is se dynamic perfect layout generate hoga: https://brandmarketinghub.com/subcategory/page
-      canonical: `${siteUrl}/${canonicalSub}/${page}`,
+      canonical: `${siteUrl}/${canonicalSub}/${pageData.slug || page}`,
     },
   };
 }

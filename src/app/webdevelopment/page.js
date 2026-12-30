@@ -1,3 +1,4 @@
+import { getServiceCards } from "@/lib/serviceCards";
 import Digitalservices1 from "@/components/digital-marketing/servicesdigital";
 import Carousel from "@/components/landing/carousel";
 import Form1 from "@/components/landing/getaquote";
@@ -60,7 +61,9 @@ export async function generateMetadata() {
 }
 
 // 2. Main Page Component
-export default function WebdevelopmentPage() {
+export default async function WebdevelopmentPage() {
+  // Service cards rendered on the server so Google sees them (null → browser fetch)
+  const services = await getServiceCards("web-development");
   return (
     <main>
 
@@ -78,7 +81,7 @@ export default function WebdevelopmentPage() {
       <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
         {/* <Webdevelopment1 /> */}
         <Customwebsite1/>
-        <Webservices1 category="web-development" />
+        <Webservices1 category="web-development" initialServices={services} />
         <Builtaround1/>
         <Coast1/>
         <Calltoactionweb1 />

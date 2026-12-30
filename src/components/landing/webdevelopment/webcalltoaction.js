@@ -6,7 +6,9 @@ import styles from "../../../styles/landing/webdevelopment/webcalltoaction.modul
 import Captcha, { RECAPTCHA_SITE_KEY } from "../../captcha/captcha";
 import { formatInZone, zoneAbbr, zoneCity } from "@/lib/meetingTime";
 
-function WebCalltoaction() {
+// inModal: rendered inside a page CTA modal (z-index 10000), so the calendar
+// popup must sit above that overlay instead of antd's default 1050.
+function WebCalltoaction({ inModal = false }) {
   const [loading, setLoading] = useState(false);
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
@@ -234,7 +236,10 @@ function WebCalltoaction() {
             <ConfigProvider
               theme={{
                 algorithm: theme.darkAlgorithm,
-                token: { colorPrimary: "#f97316" },
+                token: {
+                  colorPrimary: "#f97316",
+                  ...(inModal ? { zIndexPopupBase: 10100 } : {}),
+                },
               }}
             >
               {/* Opens on a click anywhere in the field; OK button closes it */}
